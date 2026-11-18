@@ -223,6 +223,47 @@ group.test_custom_selectors = function(g)
     end)
 end
 
+group.test_failover_without_source_filters_application_metrics = function(g)
+    g.server:exec(function()
+        local metrics = require('metrics')
+        local utils = require('test.utils') -- luacheck: ignore 431
+        metrics.gauge('application_metric', nil,
+                      {selector = 'application.metric'}):set(42)
+        metrics.cfg{include = {'failover'}}
+        t.assert_equals(metrics.collect{invoke_callbacks = true}, {})
+        metrics.cfg{include = {'failover', 'application.metric'}}
+        utils.assert_observations(metrics.collect{invoke_callbacks = true}, {
+            {'application_metric', 42, {}},
+        })
+    end)
+end
+
+group.after_test('test_failover_individual_selector_enables_group', function(g)
+    g.server:exec(function()
+        require('metrics.tarantool.failover').set_source(nil)
+    end)
+end)
+
+group.test_failover_individual_selector_enables_group = function(g)
+    g.server:exec(function()
+        local metrics = require('metrics')
+        local failover = require('metrics.tarantool.failover')
+        local utils = require('test.utils') -- luacheck: ignore 431
+        failover.set_source(function()
+            return {
+                active = true, uptime = 42,
+                replicasets = {rs1 = {i1 = 'alive'}},
+            }
+        end)
+        metrics.cfg{include = {'failover.coordinator_active'}}
+        utils.assert_observations(metrics.collect{invoke_callbacks = true}, {
+            {'tarantool_coordinator_active', 1, {}},
+        })
+        t.assert_equals(failover.list.coordinator_active.metainfo,
+                        {selector = 'failover.coordinator_active'})
+    end)
+end
+
 group.test_custom_selectors_reconfiguration = function(g)
     g.server:exec(function()
         local metrics = require('metrics')

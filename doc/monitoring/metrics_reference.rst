@@ -19,9 +19,64 @@ General instance information:
         *   -   ``tnt_cfg_current_time``
             -   Instance system time in the Unix timestamp format
         *   -   ``tnt_info_uptime``
-            -   Time in seconds since the instance has started
+            -   Time in seconds since the instance has started. Available in the
+                ``info`` group after ``box.cfg()`` and in the ``failover`` group
+                for a failover coordinator.
         *   -   ``tnt_read_only``
             -   Indicates if the instance is in read-only mode (``1`` if true, ``0`` if false)
+
+Failover metrics
+----------------
+
+The ``failover`` group provides metrics reported by a Tarantool Enterprise
+failover coordinator: its uptime, whether the coordinator is active, and
+whether each monitored instance is alive.
+Collection does not require ``box.cfg()``. The failover coordinator
+configures metrics and global labels automatically from its configuration.
+
+* ``tarantool_coordinator_active`` (gauge): ``1`` when the failover
+  coordinator is active, otherwise ``0``. With the stateboard enabled,
+  the coordinator is active while it owns the lock. With the stateboard
+  disabled, the coordinator reports ``1`` without acquiring a lock.
+* ``tarantool_instance_status`` (gauge): ``1`` for an ``alive`` instance,
+  otherwise ``0``, with ``replicaset`` and ``instance`` labels. Passive
+  coordinators also report instance status.
+* ``tnt_info_uptime`` (gauge): time in seconds since the coordinator has started.
+
+The default ``alias`` label identifies the coordinator. An explicit global
+alias overrides the default; shared alias overrides can make coordinators
+indistinguishable.
+Global labels cannot override the collector's ``replicaset`` and ``instance``.
+
+The coordinator enables the ``failover`` group by default.
+Use ``metrics.include`` and ``metrics.exclude`` in its YAML configuration
+to change the selection:
+
+.. code-block:: yaml
+
+    metrics:
+      include: [failover]
+      exclude: []
+
+The ``failover`` selector selects the whole group.
+Use ``failover.coordinator_active``, ``failover.instance_status``, or
+``failover.tnt_info_uptime`` to select an individual metric without changing
+its exported name. For example, to keep coordinator activity and uptime but
+exclude instance status:
+
+.. code-block:: yaml
+
+    metrics:
+      include: [failover]
+      exclude: [failover.instance_status]
+
+Removed instances, moved instances, and removed replicasets lose their old
+observations on the next collection.
+For a monitored instance, ``tarantool_instance_status`` is ``1`` when its
+status is ``alive`` and ``0`` otherwise, including when its status is
+unknown. When an instance is no longer monitored, its metric is omitted
+from the next collection.
+Disabling the group removes its exported observations.
 
 ..  _metrics-reference-schema:
 
