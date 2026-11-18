@@ -13,11 +13,13 @@ local metrics_tarantool = require('metrics.tarantool')
 ---@param default_value string|table
 ---@param empty_default string|table
 ---@param empty_selectors string|table
+---@param enable_selector_groups boolean
 ---@return string|table
 ---@return string|table
 local function split_metric_groups_and_selectors(values, default_value,
                                                  empty_default,
-                                                 empty_selectors)
+                                                 empty_selectors,
+                                                 enable_selector_groups)
     values = values or default_value
 
     if type(values) == 'string' then
@@ -28,14 +30,29 @@ local function split_metric_groups_and_selectors(values, default_value,
     -- values are treated as custom selectors and passed to the registry filter.
     local default_metrics = {}
     local custom_selectors = {}
+    local group_selectors = {}
     for _, value in ipairs(values) do
         if value == const.ALL then
             table.insert(default_metrics, value)
             return default_metrics, const.ALL
         elseif metrics_tarantool.is_default_metric(value) then
             table.insert(default_metrics, value)
+            if value == 'failover' then
+                table.insert(group_selectors, {selector = value})
+            end
         else
             table.insert(custom_selectors, {selector = value})
+            if enable_selector_groups and value:startswith('failover.') then
+                table.insert(default_metrics, 'failover')
+            end
+        end
+    end
+
+    -- Include failover in the registry filter even when it is the only group.
+    -- For excludes, append group selectors to existing named filters.
+    if enable_selector_groups or next(custom_selectors) ~= nil then
+        for _, selector in ipairs(group_selectors) do
+            table.insert(custom_selectors, selector)
         end
     end
 
@@ -91,9 +108,9 @@ local function configure(cfg, opts)
 
     local default_include, selector_include =
         split_metric_groups_and_selectors(opts.include, const.ALL, const.NONE,
-                                          const.ALL)
+                                          const.ALL, true)
     local default_exclude, selector_exclude =
-        split_metric_groups_and_selectors(opts.exclude, {}, {}, {})
+        split_metric_groups_and_selectors(opts.exclude, {}, {}, {}, false)
 
     metrics_tarantool.enable_v2(default_include, default_exclude)
     metrics_api.set_filter(selector_include, selector_exclude)
