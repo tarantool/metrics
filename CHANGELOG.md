@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Built-in `ssl` group with `tnt_ssl_certificate_time_to_expire_seconds`
+  and metrics for the status and timing of certificate checks (#566).
+
 ### Changed
 
 ### Fixed

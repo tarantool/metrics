@@ -25,6 +25,41 @@ General instance information:
         *   -   ``tnt_read_only``
             -   Indicates if the instance is in read-only mode (``1`` if true, ``0`` if false)
 
+Certificate metrics
+-------------------
+
+The ``ssl`` group reports cached results from the Tarantool certificate checker.
+Collection works before ``box.cfg()`` and does not read files or yield.
+Without a checker, the group reports no metrics.
+
+* ``tnt_ssl_certificate_time_to_expire_seconds`` (gauge) reports the time left
+  until each certificate expires. The collector recalculates it on every
+  scrape from the cached expiration time. Expired certificates have negative
+  values.
+* ``tnt_ssl_certificate_check_success`` (gauge) is ``1`` if the checker parsed
+  the entire file and ``0`` otherwise. A failed file check produces no
+  expiration metrics for that file.
+* ``tnt_ssl_certificate_last_check_timestamp_seconds`` (gauge) records the Unix
+  timestamp of the last completed check for each file, including failures.
+* ``tnt_ssl_certificate_checker_success`` (gauge) is ``1`` if the last check
+  cycle succeeded and ``0`` if discovery, parsing, or the checker itself failed.
+* ``tnt_ssl_certificate_checker_last_check_timestamp_seconds`` (gauge) records
+  the Unix timestamp of the last completed cycle, including failures.
+
+File and expiration metrics include ``cert_file`` and ``cert_location``.
+Expiration metrics also include ``cert_cn_issuer``, ``cert_cn_subject``,
+``serial_number_cert``, and ``valid_until``. Missing common names are empty
+strings. Serial numbers use uppercase hexadecimal. Dates use UTC with a
+``Z`` suffix.
+
+Global labels apply to all five metrics. The ``cert_consumer`` label defaults
+to the configured process identity. An explicit global label overrides it.
+The collector does not set the Prometheus target label ``instance``.
+
+Tarantool checks certificates at startup, on configuration reload, and every
+12 hours. An expired certificate can still pass a file check. Disabling
+the group leaves certificate warnings enabled.
+
 Failover metrics
 ----------------
 
