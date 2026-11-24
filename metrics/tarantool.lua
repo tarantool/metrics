@@ -12,6 +12,7 @@ local default_metrics = {
     replicas            = require('metrics.tarantool.replicas'),
     info                = require('metrics.tarantool.info'),
     failover            = require('metrics.tarantool.failover'),
+    ssl                 = require('metrics.tarantool.ssl'),
     slab                = require('metrics.tarantool.slab'),
     runtime             = require('metrics.tarantool.runtime'),
     memory              = require('metrics.tarantool.memory'),

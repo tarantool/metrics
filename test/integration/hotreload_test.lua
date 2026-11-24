@@ -69,3 +69,27 @@ g.test_cartridge_hotreload_preserves_cfg_state = function(cg)
         t.assert_gt(op_after.value, op_before.value, "metric callbacks enabled by cfg stay enabled")
     end)
 end
+
+g.test_hotreload_preserves_ssl_source = function(cg)
+    cg.server:exec(function()
+        local metrics = require('metrics')
+        local utils = require('test.utils') -- luacheck: ignore 431
+        metrics.clear()
+        local state = {files = {}, success = true, last_check = 100}
+        require('metrics.tarantool.ssl').set_source(function() return state end, 'i-001')
+        metrics.cfg{include = {'ssl'}}
+        t.assert_equals(#metrics.collect{invoke_callbacks = true}, 2)
+
+        metrics = rawget(_G, 'package_reload')()
+        metrics.cfg{include = 'none'}
+        t.assert_equals(metrics.collect(), {})
+
+        state = {files = {}, success = true, last_check = 101}
+        metrics.cfg{include = {'ssl'}}
+        local observations = metrics.collect{invoke_callbacks = true}
+        local timestamp = utils.find_obs('tnt_ssl_certificate_checker_last_check_timestamp_seconds',
+                                         {cert_consumer = 'i-001'}, observations)
+        t.assert_equals(timestamp.value, 101)
+        require('metrics.tarantool.ssl').set_source(nil)
+    end)
+end
