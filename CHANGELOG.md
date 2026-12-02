@@ -8,15 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Built-in `failover` group with an internal snapshot source interface and
-  individual `failover.coordinator_active`, `failover.instance_status`, and
-  `failover.tnt_info_uptime` selectors.
-
 ### Changed
 
 ### Fixed
 
 ### Removed
+
+# [1.9.0] - 2026-12-02
+
+This release introduces new built-in `failover` metrics group.
+
+### Added
+
+- Built-in `failover` group with an internal snapshot source interface and
+  individual `failover.coordinator_active`, `failover.instance_status`, and
+  `failover.tnt_info_uptime` selectors (#562).
 
 # [1.8.4] - 2026-11-09
 
