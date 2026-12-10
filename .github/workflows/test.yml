@@ -51,6 +51,8 @@ jobs:
             cartridge: ""
           - tarantool: "3.8"
             cartridge: ""
+          - tarantool: "3.9"
+            cartridge: ""
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
