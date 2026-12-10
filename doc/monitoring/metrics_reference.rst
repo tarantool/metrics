@@ -152,6 +152,10 @@ The following metrics provide a picture of memory usage by the Tarantool process
                 this is the total size of all allocated objects
                 (struct ``txv``, struct ``vy_tx``, struct ``vy_read_interval``)
                 and tuples pinned for those objects.
+        *   -   ``tnt_host_memory``
+            -   Number of bytes of RAM on a host or in a container.
+                In a container, the cgroup v2 memory limit is used when set;
+                otherwise the total host RAM size is reported.
 
 ..  _metrics-reference-memory_allocation:
 

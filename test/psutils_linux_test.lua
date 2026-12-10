@@ -60,3 +60,31 @@ g.test_get_process_stats = function(cg)
         t.assert_items_equals(psutils_linux.get_process_stats(), expected)
     end)
 end
+
+local function check_host_memory(cg, cgroup_file, expected)
+    cg.server:exec(function(file, value)
+        local psutils_mock = require('test.psutils_linux_test_payload')
+        local psutils_linux = require('metrics.psutils.psutils_linux')
+
+        local path = '/sys/fs/cgroup/memory.max'
+        local original = psutils_mock.files[path]
+        psutils_mock.files[path] = psutils_mock[file]
+
+        local ok, err = pcall(function()
+            t.assert_equals(psutils_linux.get_host_memory(), value)
+        end)
+
+        psutils_mock.files[path] = original
+        if not ok then
+            error(err)
+        end
+    end, {cgroup_file, expected})
+end
+
+g.test_get_host_memory_cgroup_max = function(cg)
+    check_host_memory(cg, 'cgroup_memory_max', 16036452*1024)
+end
+
+g.test_get_host_memory_cgroup_max_limited = function(cg)
+    check_host_memory(cg, 'cgroup_memory_max_limited', 2147483648)
+end

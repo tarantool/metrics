@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `tnt_host_memory` metric. It reports the cgroup v2 memory limit
+  when the instance runs in a container, and falls back to the host RAM size
+  otherwise.
+
 ### Changed
 
 ### Fixed
