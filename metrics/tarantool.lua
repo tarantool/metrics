@@ -28,6 +28,7 @@ local default_metrics = {
     event_loop          = require('metrics.tarantool.event_loop'),
     config              = require('metrics.tarantool.config'),
     cpu_extended        = require('metrics.psutils.cpu'),
+    host_memory         = require('metrics.psutils.memory'),
     schema              = require('metrics.tarantool.schema')
 }
 
