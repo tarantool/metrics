@@ -14,6 +14,20 @@ local election_states = {
     leader = 2,
 }
 
+local function get_serving_ready(info)
+    -- box.info.health.readiness
+    local health = info.health
+    if type(health) == 'table'
+        and type(health.readiness) == 'table'
+        and health.readiness.status ~= nil
+    then
+        return health.readiness.status
+    end
+
+    -- box.info.status
+    return info.status == 'running'
+end
+
 local function update_info_metrics()
     if not utils.box_is_configured() then
         return
@@ -33,6 +47,10 @@ local function update_info_metrics()
 
     collectors_list.read_only = utils.set_gauge('read_only', 'Is instance read only',
         read_only_status[info.ro], nil, nil, {default = true})
+
+    collectors_list.serving_ready = utils.set_gauge('serving_ready',
+        'Is the instance ready to serve requests',
+        get_serving_ready(info) and 1 or 0, nil, nil, {default = true})
 
     if info.synchro ~= nil then
         collectors_list.synchro_queue_owner =
