@@ -13,10 +13,12 @@ local instance_file = arg[0]
 local threads = {}
 
 local function update_cpu_metrics()
-    collectors_list.cpu_number = utils.set_gauge('cpu_number', 'The number of processors',
+    collectors_list.cpu_number = utils.set_gauge('cpu_number',
+        'The number of processors available to the instance',
         psutils.get_cpu_count(), nil, nil, {default = true})
 
-    collectors_list.cpu_time = utils.set_gauge('cpu_time', 'Host CPU time',
+    collectors_list.cpu_time = utils.set_gauge('cpu_time',
+        'Total CPU time on a host or in a container',
         psutils.get_cpu_time(), nil, nil, {default = true})
 
     local new_threads = {}
