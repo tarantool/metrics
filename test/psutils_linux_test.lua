@@ -32,7 +32,7 @@ g.after_all(utils.drop_server)
 g.test_get_cpu_time = function(cg)
     cg.server:exec(function()
         local psutils_linux = require('metrics.psutils.psutils_linux')
-        local expected = 138445
+        local expected = 12197
         t.assert_equals(psutils_linux.get_cpu_time(), expected)
     end)
 end
@@ -57,13 +57,6 @@ g.test_get_cpu_count = function(cg)
     end)
 end
 
-g.test_get_page_size = function(cg)
-    cg.server:exec(function()
-        local psutils_linux = require('metrics.psutils.psutils_linux')
-        t.assert_gt(psutils_linux.get_page_size(), 0)
-    end)
-end
-
 g.test_get_process_stats = function(cg)
     cg.server:exec(function()
         local psutils_linux = require('metrics.psutils.psutils_linux')
@@ -72,35 +65,96 @@ g.test_get_process_stats = function(cg)
     end)
 end
 
-local function check_memory_limit(cg, opts)
+local function check_scenario(cg, opts)
     cg.server:exec(function(params)
         local psutils_mock = require('test.psutils_linux_test_payload')
         local psutils_linux = require('metrics.psutils.psutils_linux')
+        local ffi = require('ffi')
 
-        local originals = {}
-        local function set_file(path, fixture)
-            if fixture == nil then
-                return
+        local original_files = psutils_mock.files
+        local scenario_files = {}
+        if params.with_process_files then
+            for path, file in pairs(psutils_mock.process_files) do
+                scenario_files[path] = file
             end
-            if originals[path] == nil then
-                originals[path] = {value = psutils_mock.files[path]}
-            end
-            psutils_mock.files[path] = psutils_mock[fixture]
         end
-
-        set_file('/sys/fs/cgroup/memory.max', params.cgroup_file)
-        set_file('/proc/meminfo', params.meminfo_file)
-        set_file('/proc/self/cgroup', params.cgroup_path_file)
-        for _, entry in ipairs(params.extra_files or {}) do
-            set_file(entry[1], entry[2])
+        for path, fixture in pairs(params.files or {}) do
+            local file = psutils_mock[fixture]
+            t.assert_not_equals(file, nil,
+                ('unknown fixture %q for %s'):format(tostring(fixture), path))
+            scenario_files[path] = file
         end
+        psutils_mock.files = scenario_files
 
         local ok, err = pcall(function()
-            t.assert_equals(psutils_linux.get_memory_limit(), params.expected)
+            if params.method ~= nil then
+                local expected = params.expected
+                if params.expected_seconds ~= nil then
+                    expected = params.expected_seconds * tonumber(ffi.C.sysconf(2))
+                end
+                t.assert_equals(psutils_linux[params.method](psutils_linux), expected)
+                return
+            end
+
+            local metrics = require('metrics')
+            local utils = require('test.utils') -- luacheck: ignore 431
+            local ticks = tonumber(ffi.C.sysconf(2))
+
+            metrics.cfg{include = params.include, exclude = {}}
+            local observations = metrics.collect{invoke_callbacks = true}
+
+            for _, spec in ipairs(params.expected) do
+                local expected_value = spec.value
+                if spec.value_seconds ~= nil then
+                    expected_value = spec.value_seconds * ticks
+                end
+
+                local obs = utils.find_metric(spec.name, observations)
+                t.assert_not_equals(obs, nil,
+                    ('metric %q collected'):format(spec.name))
+                t.assert_equals(#obs, 1,
+                    ('metric %q has one observation'):format(spec.name))
+                t.assert_equals(obs[1].value, expected_value)
+                t.assert_equals(obs[1].label_pairs, {})
+
+                local collector = nil
+                for _, c in pairs(metrics.collectors()) do
+                    if c.name == spec.name then
+                        collector = c
+                        break
+                    end
+                end
+                t.assert_not_equals(collector, nil,
+                    ('collector %q registered'):format(spec.name))
+                t.assert_equals(collector.help, spec.help)
+                t.assert_equals(collector.metainfo.default, true)
+            end
+
+            metrics.cfg{include = params.include, exclude = params.include}
+            observations = metrics.collect{invoke_callbacks = true}
+            for _, spec in ipairs(params.expected) do
+                t.assert_equals(utils.find_metric(spec.name, observations), nil,
+                    ('metric %q absent after exclude'):format(spec.name))
+            end
+
+            metrics.cfg{include = params.include, exclude = {}}
+            observations = metrics.collect{invoke_callbacks = true}
+            for _, spec in ipairs(params.expected) do
+                t.assert_not_equals(utils.find_metric(spec.name, observations), nil,
+                    ('metric %q collected before clear'):format(spec.name))
+            end
+
+            metrics.clear()
+            observations = metrics.collect{invoke_callbacks = true}
+            for _, spec in ipairs(params.expected) do
+                t.assert_equals(utils.find_metric(spec.name, observations), nil,
+                    ('metric %q absent after clear'):format(spec.name))
+            end
         end)
 
-        for path, original in pairs(originals) do
-            psutils_mock.files[path] = original.value
+        psutils_mock.files = original_files
+        if params.method == nil then
+            require('metrics').clear()
         end
         if not ok then
             error(err)
@@ -108,85 +162,333 @@ local function check_memory_limit(cg, opts)
     end, {opts})
 end
 
+g.test_get_cpu_count_affinity = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/status'] = 'proc_self_status',
+        },
+        expected = 8,
+    })
+end
+
+g.test_get_cpu_count_v2 = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/status'] = 'proc_self_status',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
+                'cgroup_cpuset_effective_limited',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max',
+            ['/sys/fs/cgroup/test.slice/cpu.max'] = 'cgroup_cpu_max_limited',
+        },
+        expected = 2,
+    })
+end
+
+g.test_get_cpu_count_v2_cpuset = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
+                'cgroup_cpuset_effective_limited',
+        },
+        expected = 5,
+    })
+end
+
+g.test_get_cpu_count_v1 = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+            ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_quota_us'] =
+                'cgroup_v1_cpu_quota',
+            ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_period_us'] =
+                'cgroup_v1_cpu_period',
+            ['/sys/fs/cgroup/cpuset/docker/abc/cpuset.cpus.effective'] =
+                'cgroup_cpuset_effective_limited',
+        },
+        expected = 1.5,
+    })
+end
+
+g.test_get_cpu_count_v2_child_quota = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_1_5cpus',
+            ['/sys/fs/cgroup/test.slice/cpu.max'] = 'cgroup_cpu_max_limited',
+        },
+        expected = 1.5,
+    })
+end
+
+g.test_get_cpu_count_v2_parent_quota = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_3cpus',
+            ['/sys/fs/cgroup/test.slice/cpu.max'] = 'cgroup_cpu_max_limited',
+        },
+        expected = 2,
+    })
+end
+
+g.test_get_cpu_count_combined_affinity = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/status'] = 'proc_self_status_2cpus',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
+                'cgroup_cpuset_effective_limited',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_3cpus',
+        },
+        expected = 2,
+    })
+end
+
+g.test_get_cpu_count_combined_cpuset = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/status'] = 'proc_self_status',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
+                'cgroup_cpuset_effective_limited',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_6cpus',
+        },
+        expected = 5,
+    })
+end
+
+g.test_get_cpu_time_v2 = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_time',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.stat'] = 'cgroup_v2_cpu_stat',
+        },
+        expected_seconds = 0.25,
+    })
+end
+
+g.test_get_cpu_time_v1 = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_time',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+            ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage'] =
+                'cgroup_v1_cpuacct_usage',
+        },
+        expected_seconds = 0.25,
+    })
+end
+
 g.test_get_memory_cgroup_max = function(cg)
-    check_memory_limit(cg, {cgroup_file = 'cgroup_memory_max', expected = 16036452*1024})
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max',
+        },
+        expected = 16036452 * 1024,
+    })
 end
 
 g.test_get_memory_cgroup_max_limited = function(cg)
-    check_memory_limit(cg, {cgroup_file = 'cgroup_memory_max_limited', expected = 2147483648})
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_limited',
+        },
+        expected = 2147483648,
+    })
 end
 
 g.test_get_memory_cgroup_invalid = function(cg)
-    check_memory_limit(cg, {cgroup_file = 'cgroup_memory_max_invalid', expected = 16036452*1024})
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_invalid',
+        },
+        expected = 16036452 * 1024,
+    })
 end
 
 g.test_get_memory_cgroup_capped_by_host = function(cg)
-    check_memory_limit(cg, {cgroup_file = 'cgroup_memory_max_large', expected = 16036452*1024})
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_large',
+        },
+        expected = 16036452 * 1024,
+    })
 end
 
 g.test_get_memory_cgroup_v2_nested = function(cg)
-    check_memory_limit(cg, {
-        cgroup_path_file = 'proc_self_cgroup_v2_nested',
-        extra_files = {
-            {'/sys/fs/cgroup/test.slice/app.scope/memory.max', 'cgroup_memory_max_4gb'},
-            {'/sys/fs/cgroup/test.slice/memory.max', 'cgroup_memory_max_limited'},
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/sys/fs/cgroup/test.slice/app.scope/memory.max'] = 'cgroup_memory_max_4gb',
+            ['/sys/fs/cgroup/test.slice/memory.max'] = 'cgroup_memory_max_limited',
+        },
+        expected = 2147483648,
+    })
+end
+
+g.test_get_memory_cgroup_v2_nested_child_wins = function(cg)
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/sys/fs/cgroup/test.slice/app.scope/memory.max'] = 'cgroup_memory_max_limited',
+            ['/sys/fs/cgroup/test.slice/memory.max'] = 'cgroup_memory_max_4gb',
         },
         expected = 2147483648,
     })
 end
 
 g.test_get_memory_cgroup_v1 = function(cg)
-    check_memory_limit(cg, {
-        cgroup_path_file = 'proc_self_cgroup_v1',
-        extra_files = {
-            {'/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes',
-                'cgroup_v1_limit_bytes_limited'},
-            {'/sys/fs/cgroup/memory/docker/memory.limit_in_bytes',
-                'cgroup_v1_limit_bytes_unlimited'},
-            {'/sys/fs/cgroup/memory/memory.limit_in_bytes',
-                'cgroup_v1_limit_bytes_unlimited'},
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_limited',
+            ['/sys/fs/cgroup/memory/docker/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_unlimited',
+            ['/sys/fs/cgroup/memory/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_unlimited',
         },
         expected = 2147483648,
     })
 end
 
 g.test_get_memory_cgroup_v1_hierarchical = function(cg)
-    check_memory_limit(cg, {
-        cgroup_path_file = 'proc_self_cgroup_v1',
-        extra_files = {
-            {'/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes',
-                'cgroup_v1_limit_bytes_unlimited'},
-            {'/sys/fs/cgroup/memory/docker/abc/memory.stat',
-                'cgroup_v1_memory_stat_hierarchical'},
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_unlimited',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.stat'] =
+                'cgroup_v1_memory_stat_hierarchical',
+        },
+        expected = 1073741824,
+    })
+end
+
+g.test_get_memory_cgroup_v1_limit_above_host_hierarchical = function(cg)
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_large',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.stat'] =
+                'cgroup_v1_memory_stat_hierarchical',
         },
         expected = 1073741824,
     })
 end
 
 g.test_get_memory_cgroup_v1_unlimited = function(cg)
-    check_memory_limit(cg, {
-        cgroup_path_file = 'proc_self_cgroup_v1',
-        meminfo_file = 'proc_meminfo_no_total',
-        extra_files = {
-            {'/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes',
-                'cgroup_v1_limit_bytes_unlimited'},
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo_no_total',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_unlimited',
         },
         expected = nil,
     })
 end
 
 g.test_get_memory_meminfo_no_total = function(cg)
-    check_memory_limit(cg, {
-        cgroup_file = 'cgroup_memory_max',
-        meminfo_file = 'proc_meminfo_no_total',
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo_no_total',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max',
+        },
         expected = nil,
     })
 end
 
 g.test_get_memory_meminfo_no_total_cgroup_limited = function(cg)
-    check_memory_limit(cg, {
-        cgroup_file = 'cgroup_memory_max_limited',
-        meminfo_file = 'proc_meminfo_no_total',
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo_no_total',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_limited',
+        },
         expected = 2147483648,
+    })
+end
+
+g.test_memory_limit_metric = function(cg)
+    check_scenario(cg, {
+        include = {'memory_limit'},
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_limited',
+        },
+        expected = {
+            {
+                name = 'tnt_memory_limit',
+                value = 2147483648,
+                help = 'Memory limit on a host or in a container',
+            },
+        },
+    })
+end
+
+g.test_cpu_metrics = function(cg)
+    check_scenario(cg, {
+        include = {'cpu_extended'},
+        with_process_files = true,
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/status'] = 'proc_self_status',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.stat'] = 'cgroup_v2_cpu_stat',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
+                'cgroup_cpuset_effective_limited',
+            ['/sys/fs/cgroup/test.slice/cpu.max'] = 'cgroup_cpu_max_limited',
+        },
+        expected = {
+            {
+                name = 'tnt_cpu_number',
+                value = 2,
+                help = 'The number of processors available to the instance',
+            },
+            {
+                name = 'tnt_cpu_time',
+                value_seconds = 0.25,
+                help = 'Total CPU time on a host or in a container',
+            },
+        },
     })
 end

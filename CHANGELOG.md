@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `tnt_cpu_number` and `tnt_cpu_time` metrics are now container-aware:
+  `tnt_cpu_number` takes into account CPU affinity and cgroup v1 or v2 CPU
+  limits (cpuset and CPU quota), and `tnt_cpu_time` reports the cgroup CPU
+  time when CPU accounting is available instead of the host-wide
+  `/proc/stat` value. On a host, idle and iowait are now excluded from
+  `tnt_cpu_time` to match the cgroup CPU time semantics.
+
 ### Fixed
 
 ### Removed

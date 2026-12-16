@@ -647,9 +647,17 @@ They are only available on Linux.
         :header-rows: 0
 
         *   -   ``tnt_cpu_number``
-            -   Total number of processors configured by the operating system
+            -   Number of processors available to the instance.
+                CPU affinity and cgroup v1 or v2 CPU limits (cpuset and CPU
+                quota) are taken into account; the value may be fractional
+                when a CPU quota is set. On a host without limits, this
+                is the total number of processors configured by the operating
+                system.
         *   -   ``tnt_cpu_time``
-            -   Host CPU time
+            -   Total CPU busy time in clock ticks. When cgroup CPU accounting
+                is available (cgroup v1 ``cpuacct`` or cgroup v2 ``cpu.stat``),
+                the cgroup CPU time is reported; otherwise the host CPU busy
+                time from ``/proc/stat`` (idle and iowait are excluded).
         *   -   ``tnt_cpu_thread``
             -   Tarantool thread CPU time.
                 This metric always has the labels
