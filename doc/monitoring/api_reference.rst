@@ -1003,7 +1003,7 @@ To enable CPU metrics, first register a callback function:
 
 ..  code-block:: none
 
-    # HELP tnt_cpu_time Host CPU time
+    # HELP tnt_cpu_time Total CPU time on a host or in a container
     # TYPE tnt_cpu_time gauge
     tnt_cpu_time 15006759
     # HELP tnt_cpu_thread Tarantool thread cpu time
