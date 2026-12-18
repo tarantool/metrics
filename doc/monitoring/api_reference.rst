@@ -561,6 +561,7 @@ Metrics functions
     *   ``replicas``
     *   ``info``
     *   ``failover``
+    *   ``ssl``
     *   ``slab``
     *   ``runtime``
     *   ``memory``

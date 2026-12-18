@@ -9,7 +9,8 @@ local stash = {}
 --
 stash.name = {
     cfg = '__metrics_cfg',
-    cfg_internal = '__metrics_cfg_internal'
+    cfg_internal = '__metrics_cfg_internal',
+    ssl = '__metrics_ssl',
 }
 
 --- Setup Tarantool Cartridge reload.
