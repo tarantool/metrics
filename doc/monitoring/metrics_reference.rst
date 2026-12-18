@@ -24,6 +24,13 @@ General instance information:
                 for a failover coordinator.
         *   -   ``tnt_read_only``
             -   Indicates if the instance is in read-only mode (``1`` if true, ``0`` if false)
+        *   -   ``tnt_serving_ready``
+            -   Indicates if the instance is ready to serve requests
+                (``1`` if ready, ``0`` otherwise).
+                In Tarantool Enterprise, the value comes from
+                ``box.info.health.readiness``. If that information is
+                unavailable, the metric falls back to checking whether
+                ``box.info.status`` is ``running``.
 
 Failover metrics
 ----------------
