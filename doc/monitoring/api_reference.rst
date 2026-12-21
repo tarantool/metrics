@@ -548,6 +548,10 @@ Metrics functions
         priority than ``cfg.include``.
       * ``cfg.labels`` (table, default ``{}``): table containing label names as
         string keys, label values as values.
+      * ``cfg.ev_loop_threshold`` (number, default ``200``): threshold in
+        milliseconds for counting slow event loop iterations in the
+        ``tnt_ev_loop_slow_iterations_total`` metric. Must be a positive
+        number. Can be changed on the fly.
 
     You can work with ``metrics.cfg`` as a table to read values, but you must call
     ``metrics.cfg{}`` as a function to update them.

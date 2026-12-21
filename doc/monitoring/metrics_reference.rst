@@ -843,11 +843,29 @@ Event loop tx thread information:
         :header-rows: 0
 
         *   -   ``tnt_ev_loop_time``
-            -   Event loop time (ms)
+            -   Event loop time (ms).
         *   -   ``tnt_ev_loop_prolog_time``
-            -   Event loop prolog time (ms)
+            -   Event loop prolog time (ms).
         *   -   ``tnt_ev_loop_epilog_time``
-            -   Event loop epilog time (ms)
+            -   Event loop epilog time (ms).
+        *   -   ``tnt_ev_loop_iterations_total``
+            -   Number of measured event loop iterations.
+        *   -   ``tnt_ev_loop_slow_iterations_total``
+            -   Number of event loop iterations with a time above the threshold
+                configured with ``metrics.cfg{ev_loop_threshold = ...}``.
+        *   -   ``tnt_ev_loop_time_max``
+            -   Max event loop time over the last collection interval (ms).
+
+The ``tnt_ev_loop_time``, ``tnt_ev_loop_prolog_time``, and
+``tnt_ev_loop_epilog_time`` metrics are instant samples taken once per
+collection. To see short tx thread blocks between collections, the module
+continuously samples the event loop time in a background fiber (started
+when the instance is configured) and aggregates the statistics:
+``tnt_ev_loop_iterations_total`` is a cumulative counter of measured iterations,
+``tnt_ev_loop_slow_iterations_total`` counts iterations above the threshold, and
+``tnt_ev_loop_time_max`` is reset at every collection. Build alerts on
+``max_over_time(tnt_ev_loop_time_max[...])``, ``up``, and collection gaps
+(scrape duration).
 
 
 ..  _metrics-reference-synchro:

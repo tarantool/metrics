@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- New `tnt_ev_loop_iterations_total`, `tnt_ev_loop_slow_iterations_total`,
+  and `tnt_ev_loop_time_max` metrics that track the event loop
+  latency between collections, and the new `ev_loop_threshold` option of
+  `metrics.cfg` for counting slow event loop iterations.
+
 ### Changed
 
 ### Fixed
