@@ -849,11 +849,35 @@ Event loop tx thread information:
         :header-rows: 0
 
         *   -   ``tnt_ev_loop_time``
-            -   Event loop time (ms)
+            -   Event loop time (ms).
         *   -   ``tnt_ev_loop_prolog_time``
-            -   Event loop prolog time (ms)
+            -   Event loop prolog time (ms).
         *   -   ``tnt_ev_loop_epilog_time``
-            -   Event loop epilog time (ms)
+            -   Event loop epilog time (ms).
+        *   -   ``tnt_ev_loop_samples_total``
+            -   Number of event loop watcher samples.
+        *   -   ``tnt_ev_loop_slow_samples_total``
+            -   Number of watcher wakeups delayed above the threshold
+                configured with ``metrics.cfg{ev_loop_threshold = ...}``.
+        *   -   ``tnt_ev_loop_time_max``
+            -   Max watcher wakeup delay over the last collection interval (ms).
+
+The ``tnt_ev_loop_time``, ``tnt_ev_loop_prolog_time``, and
+``tnt_ev_loop_epilog_time`` metrics are instant samples taken once per
+collection and describe a single event loop iteration around the collection
+call. To detect tx thread blocks between collections, the module runs a
+background watcher fiber, started on the first collection after the instance
+is configured (on an instance without ``box.cfg{}`` the fiber is not started,
+so the aggregate metrics stay at zero). Every 0.1 seconds the watcher wakes
+up on a monotonic deadline and records how late it woke up relative to that
+deadline, that is, the scheduling delay caused by tx thread activity.
+``tnt_ev_loop_samples_total`` is a cumulative counter of watcher samples,
+``tnt_ev_loop_slow_samples_total`` counts wakeups delayed above the
+threshold, and ``tnt_ev_loop_time_max`` is the max wakeup delay since the
+previous collection (reset on every successful collection snapshot; stopping
+the watcher discards an unfinished maximum). Build alerts on
+``max_over_time(tnt_ev_loop_time_max[...])`` and on the scraper's own ``up``
+and scrape gap metrics.
 
 
 ..  _metrics-reference-synchro:

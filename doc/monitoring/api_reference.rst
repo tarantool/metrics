@@ -548,6 +548,11 @@ Metrics functions
         priority than ``cfg.include``.
       * ``cfg.labels`` (table, default ``{}``): table containing label names as
         string keys, label values as values.
+      * ``cfg.ev_loop_threshold`` (number, default ``200``): threshold in
+        milliseconds for counting slow event loop watcher samples in the
+        ``tnt_ev_loop_slow_samples_total`` metric. A sample is slow when the
+        watcher wakes up later than its monotonic deadline by more than this
+        threshold. Must be a positive number. Can be changed on the fly.
 
     You can work with ``metrics.cfg`` as a table to read values, but you must call
     ``metrics.cfg{}`` as a function to update them.

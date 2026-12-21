@@ -24,6 +24,7 @@ group.before_each(function(g)
             include = 'all',
             exclude = {},
             labels = {},
+            ev_loop_threshold = 200,
         }
         require('metrics').clear()
     end)
@@ -47,7 +48,12 @@ group.test_default = function(g)
         return metrics.cfg{}
     ]])
 
-    t.assert_equals(cfg, {include = 'all', exclude = {}, labels = {}})
+    t.assert_equals(cfg, {
+        include = 'all',
+        exclude = {},
+        labels = {},
+        ev_loop_threshold = 200,
+    })
 
     local observations = g.server:eval([[
         local metrics = require('metrics')
@@ -177,6 +183,60 @@ for _, row in ipairs(matrix) do
             t.assert_equals(memlua, nil)
         end, {m_category, m_include, m_exclude, m_linux_only})
     end
+end
+
+group.test_call_without_args = function(g)
+    g.server:exec(function()
+        local metrics = require('metrics')
+
+        metrics.cfg{include = {'info'}, ev_loop_threshold = 50}
+        local cfg = metrics.cfg()
+        t.assert_equals(cfg.include, {'info'})
+        t.assert_equals(cfg.ev_loop_threshold, 50)
+    end)
+end
+
+group.test_call_with_empty_table = function(g)
+    g.server:exec(function()
+        local metrics = require('metrics')
+
+        local cfg = metrics.cfg{}
+        t.assert_equals(cfg.include, 'all')
+        t.assert_equals(cfg.ev_loop_threshold, 200)
+    end)
+end
+
+group.test_ev_loop_threshold = function(g)
+    g.server:exec(function()
+        local metrics = require('metrics')
+
+        t.assert_equals(metrics.cfg.ev_loop_threshold, 200)
+
+        metrics.cfg{ev_loop_threshold = 0.5}
+        t.assert_equals(metrics.cfg.ev_loop_threshold, 0.5)
+
+        metrics.cfg{include = {'info'}}
+        t.assert_equals(metrics.cfg.ev_loop_threshold, 0.5)
+
+        t.assert_error_msg_contains(
+            'ev_loop_threshold must be a positive number',
+            function()
+                metrics.cfg{ev_loop_threshold = -1}
+            end)
+
+        t.assert_error_msg_contains(
+            'ev_loop_threshold must be a positive number',
+            function()
+                metrics.cfg{ev_loop_threshold = 0}
+            end)
+
+        t.assert_error_msg_contains(
+            'ev_loop_threshold',
+            function()
+                ---@diagnostic disable-next-line: inject-field
+                metrics.cfg{ev_loop_threshold = 'big'}
+            end)
+    end)
 end
 
 group.test_include_with_exclude = function(g)
