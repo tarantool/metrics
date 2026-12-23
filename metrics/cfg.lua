@@ -86,11 +86,15 @@ local function set_defaults_if_empty(cfg)
         cfg.labels = {}
     end
 
+    if cfg.ev_loop_threshold == nil then
+        cfg.ev_loop_threshold = const.EV_LOOP_THRESHOLD
+    end
+
     return cfg
 end
 
 ---@param cfg table
----@param opts {include?: string|table, exclude?: table, labels?: table}
+---@param opts {include?: string|table, exclude?: table, labels?: table, ev_loop_threshold?: number}
 ---@return any
 local function configure(cfg, opts)
     if opts.include == nil then
@@ -103,6 +107,10 @@ local function configure(cfg, opts)
 
     if opts.labels == nil then
         opts.labels = cfg.labels
+    end
+
+    if opts.ev_loop_threshold == nil then
+        opts.ev_loop_threshold = cfg.ev_loop_threshold
     end
 
 
@@ -119,6 +127,7 @@ local function configure(cfg, opts)
     rawset(cfg, 'include', opts.include)
     rawset(cfg, 'exclude', opts.exclude)
     rawset(cfg, 'labels', opts.labels)
+    rawset(cfg, 'ev_loop_threshold', opts.ev_loop_threshold)
 end
 
 local _cfg = set_defaults_if_empty(stash.get(stash.name.cfg))
@@ -130,14 +139,21 @@ end
 
 --- Entrypoint to setup the module.
 ---@param self table
----@param opts {include?: string|table, exclude?: table, labels?: metrics.label_pairs}
+---@param opts {include?: string|table, exclude?: table, labels?: metrics.label_pairs, ev_loop_threshold?: number}
 ---@return table
 local function __call(self, opts)
     checks('table', {
         include = '?string|table',
         exclude = '?table',
         labels = '?table',
+        ev_loop_threshold = '?number',
     })
+
+    if opts.ev_loop_threshold ~= nil and
+       (opts.ev_loop_threshold ~= opts.ev_loop_threshold or
+        opts.ev_loop_threshold <= 0) then
+        error('ev_loop_threshold must be a positive number')
+    end
 
     opts = table.deepcopy(opts) or {}
 
