@@ -291,6 +291,28 @@ g.test_get_cpu_busy_time_host = function(cg)
     })
 end
 
+g.test_get_cpu_busy_time_v2_read_error = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_busy_time',
+        with_process_files = true,
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+        },
+        expected = nil,
+    })
+end
+
+g.test_get_cpu_busy_time_v1_read_error = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_busy_time',
+        with_process_files = true,
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+        },
+        expected = nil,
+    })
+end
+
 g.test_get_cpu_busy_time_v2 = function(cg)
     check_scenario(cg, {
         method = 'get_cpu_busy_time',
@@ -542,6 +564,52 @@ g.test_memory_limit_metric_unknown = function(cg)
             observations = metrics.collect{invoke_callbacks = true}
             t.assert_equals(utils.find_metric('tnt_memory_limit', observations), nil,
                 'memory limit observation is removed when limit becomes unknown')
+        end)
+
+        psutils_mock.files = original_files
+        metrics.clear()
+        if not ok then
+            error(err)
+        end
+    end)
+end
+
+g.test_cpu_busy_time_metric_read_error = function(cg)
+    cg.server:exec(function()
+        local metrics = require('metrics')
+        local psutils_mock = require('test.psutils_linux_test_payload')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        local original_files = psutils_mock.files
+        local function make_files(with_cpu_stat)
+            local files = table.copy(psutils_mock.process_files)
+            files['/proc/self/cgroup'] = psutils_mock.proc_self_cgroup_v2_nested
+            if with_cpu_stat then
+                files['/sys/fs/cgroup/test.slice/app.scope/cpu.stat'] =
+                    psutils_mock.cgroup_v2_cpu_stat
+            end
+            return files
+        end
+
+        local ok, err = pcall(function()
+            metrics.cfg{include = {'cpu_extended'}, exclude = {}}
+
+            psutils_mock.files = make_files(true)
+            local observations = metrics.collect{invoke_callbacks = true}
+            local obs = utils.find_metric('tnt_cpu_busy_time', observations)
+            t.assert_not_equals(obs, nil)
+            t.assert_equals(#obs, 1)
+            t.assert_equals(obs[1].value, 25)
+
+            psutils_mock.files = make_files(false)
+            observations = metrics.collect{invoke_callbacks = true}
+            t.assert_equals(utils.find_metric('tnt_cpu_busy_time', observations), nil)
+
+            psutils_mock.files = make_files(true)
+            observations = metrics.collect{invoke_callbacks = true}
+            obs = utils.find_metric('tnt_cpu_busy_time', observations)
+            t.assert_not_equals(obs, nil)
+            t.assert_equals(obs[1].value, 25)
         end)
 
         psutils_mock.files = original_files

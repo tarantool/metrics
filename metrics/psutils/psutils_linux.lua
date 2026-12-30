@@ -445,49 +445,57 @@ end
 local function get_cgroup_v1_cpu_time(paths)
     local sub_path = paths.v1.cpuacct
     if sub_path == nil then
-        return nil
+        return nil, false
     end
 
     for _, prefix in ipairs({'/sys/fs/cgroup/cpu,cpuacct', '/sys/fs/cgroup/cpuacct'}) do
         local leaf = cgroup_dirs(prefix, sub_path)[1]
         local usage = read_number_file(leaf .. '/cpuacct.usage')
         if usage ~= nil and usage >= 0 then
-            return usage / 1e9 * clock_ticks
+            return usage / 1e9 * clock_ticks, true
         end
     end
 
-    return nil
+    return nil, true
 end
 
 local function get_cgroup_v2_cpu_time(paths)
     if paths.v2 == nil then
-        return nil
+        return nil, false
     end
 
     local leaf = cgroup_dirs('/sys/fs/cgroup', paths.v2)[1]
     local content = read_file(leaf .. '/cpu.stat')
     if content == nil then
-        return nil
+        return nil, true
     end
 
     local usage = tonumber(content:match('usage_usec%s+(%d+)'))
     if usage == nil then
         log.verbose('failed to parse usage_usec from %s/cpu.stat', leaf)
-        return nil
+        return nil, true
     end
 
-    return usage / 1e6 * clock_ticks
+    return usage / 1e6 * clock_ticks, true
 end
 
 local function get_cpu_busy_time()
     local paths = get_cgroup_paths()
 
-    local cgroup_time = get_cgroup_v1_cpu_time(paths)
-    if cgroup_time == nil then
-        cgroup_time = get_cgroup_v2_cpu_time(paths)
-    end
+    local cgroup_time, selected = get_cgroup_v1_cpu_time(paths)
     if cgroup_time ~= nil then
         return cgroup_time
+    end
+    if selected then
+        return nil
+    end
+
+    cgroup_time, selected = get_cgroup_v2_cpu_time(paths)
+    if cgroup_time ~= nil then
+        return cgroup_time
+    end
+    if selected then
+        return nil
     end
 
     return get_host_cpu_busy_time()

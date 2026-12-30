@@ -21,9 +21,16 @@ local function update_cpu_metrics()
         'Total CPU time on a host or in a container',
         psutils.get_cpu_time(), nil, nil, {default = true})
 
-    collectors_list.cpu_busy_time = utils.set_gauge('cpu_busy_time',
-        'Total CPU busy time on a host or in a container',
-        psutils.get_cpu_busy_time(), nil, nil, {default = true})
+    local cpu_busy_time = psutils.get_cpu_busy_time()
+    if cpu_busy_time == nil then
+        if collectors_list.cpu_busy_time ~= nil then
+            collectors_list.cpu_busy_time:remove({})
+        end
+    else
+        collectors_list.cpu_busy_time = utils.set_gauge('cpu_busy_time',
+            'Total CPU busy time on a host or in a container',
+            cpu_busy_time, nil, nil, {default = true})
+    end
 
     local new_threads = {}
     for _, thread_info in ipairs(psutils.get_process_cpu_time()) do
