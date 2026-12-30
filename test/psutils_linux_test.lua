@@ -172,6 +172,16 @@ g.test_get_cpu_count_affinity = function(cg)
     })
 end
 
+g.test_get_cpu_count_affinity_beyond_buffer = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/status'] = 'proc_self_status_long_groups',
+        },
+        expected = 5,
+    })
+end
+
 g.test_get_cpu_count_v2 = function(cg)
     check_scenario(cg, {
         method = 'get_cpu_count',

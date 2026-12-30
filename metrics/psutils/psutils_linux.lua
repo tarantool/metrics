@@ -47,14 +47,22 @@ local function read_file(path)
         return nil
     end
 
-    local content, read_err = fh:read(8192)
-    fh:close()
-    if content == nil then
-        log.verbose('file %s read error: %s', path, tostring(read_err))
-        return nil
+    local chunks = {}
+    while true do
+        local chunk, read_err = fh:read(8192)
+        if chunk == nil then
+            fh:close()
+            log.verbose('file %s read error: %s', path, tostring(read_err))
+            return nil
+        end
+        if chunk == '' then
+            break
+        end
+        table.insert(chunks, chunk)
     end
+    fh:close()
 
-    return content
+    return table.concat(chunks)
 end
 
 local function read_number_file(path)
@@ -342,7 +350,7 @@ local function get_affinity_cpu_count()
         return nil
     end
 
-    local allowed = content:match('Cpus_allowed_list:%s*([%d,%-]+)')
+    local allowed = content:match('Cpus_allowed_list:[ \t]*([%d,%-]+)')
 
     return count_cpu_list(allowed)
 end
