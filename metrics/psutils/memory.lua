@@ -9,9 +9,16 @@ local psutils = require('metrics.psutils.psutils_linux')
 local collectors_list = {}
 
 local function update_memory_metrics()
+    local memory_limit = psutils.get_memory_limit()
+    if memory_limit == nil then
+        if collectors_list.memory_limit ~= nil then
+            collectors_list.memory_limit:remove({})
+        end
+        return
+    end
     collectors_list.memory_limit = utils.set_gauge('memory_limit',
         'Memory limit on a host or in a container',
-        psutils.get_memory_limit(), nil, nil, {default = true})
+        memory_limit, nil, nil, {default = true})
 end
 
 local function clear_memory_metrics()

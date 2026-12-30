@@ -481,6 +481,53 @@ g.test_memory_limit_metric = function(cg)
     })
 end
 
+g.test_memory_limit_metric_unknown = function(cg)
+    cg.server:exec(function()
+        local metrics = require('metrics')
+        local psutils_mock = require('test.psutils_linux_test_payload')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        local original_files = psutils_mock.files
+        local unknown_files = {
+            ['/proc/meminfo'] = psutils_mock.proc_meminfo_no_total,
+            ['/proc/self/cgroup'] = psutils_mock.proc_self_cgroup_v2,
+            ['/sys/fs/cgroup/memory.max'] = psutils_mock.cgroup_memory_max,
+        }
+        local known_files = {
+            ['/proc/meminfo'] = psutils_mock.proc_meminfo,
+            ['/proc/self/cgroup'] = psutils_mock.proc_self_cgroup_v2,
+            ['/sys/fs/cgroup/memory.max'] = psutils_mock.cgroup_memory_max_limited,
+        }
+
+        local ok, err = pcall(function()
+            metrics.cfg{include = {'memory_limit'}, exclude = {}}
+
+            psutils_mock.files = unknown_files
+            local observations = metrics.collect{invoke_callbacks = true}
+            t.assert_equals(utils.find_metric('tnt_memory_limit', observations), nil,
+                'unknown memory limit is not exported')
+
+            psutils_mock.files = known_files
+            observations = metrics.collect{invoke_callbacks = true}
+            local obs = utils.find_metric('tnt_memory_limit', observations)
+            t.assert_not_equals(obs, nil, 'known memory limit is exported')
+            t.assert_equals(#obs, 1)
+            t.assert_equals(obs[1].value, 2147483648)
+
+            psutils_mock.files = unknown_files
+            observations = metrics.collect{invoke_callbacks = true}
+            t.assert_equals(utils.find_metric('tnt_memory_limit', observations), nil,
+                'memory limit observation is removed when limit becomes unknown')
+        end)
+
+        psutils_mock.files = original_files
+        metrics.clear()
+        if not ok then
+            error(err)
+        end
+    end)
+end
+
 g.test_cpu_metrics = function(cg)
     check_scenario(cg, {
         include = {'cpu_extended'},
