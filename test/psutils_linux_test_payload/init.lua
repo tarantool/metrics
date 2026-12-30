@@ -8,6 +8,7 @@ local proc_self_cgroup_v1_cpu = payload_dir .. '/proc_self_cgroup_v1_cpu'
 local proc_self_status = payload_dir .. '/proc_self_status'
 local proc_self_status_2cpus = payload_dir .. '/proc_self_status_2cpus'
 local cgroup_cpuset_effective_limited = payload_dir .. '/cgroup_cpuset_effective_limited'
+local cgroup_cpuset_effective_1cpu = payload_dir .. '/cgroup_cpuset_effective_1cpu'
 local cgroup_cpu_max = payload_dir .. '/cgroup_cpu_max'
 local cgroup_cpu_max_limited = payload_dir .. '/cgroup_cpu_max_limited'
 local cgroup_cpu_max_1_5cpus = payload_dir .. '/cgroup_cpu_max_1_5cpus'
@@ -52,6 +53,7 @@ return {
     proc_self_status = proc_self_status,
     proc_self_status_2cpus = proc_self_status_2cpus,
     cgroup_cpuset_effective_limited = cgroup_cpuset_effective_limited,
+    cgroup_cpuset_effective_1cpu = cgroup_cpuset_effective_1cpu,
     cgroup_cpu_max = cgroup_cpu_max,
     cgroup_cpu_max_limited = cgroup_cpu_max_limited,
     cgroup_cpu_max_1_5cpus = cgroup_cpu_max_1_5cpus,

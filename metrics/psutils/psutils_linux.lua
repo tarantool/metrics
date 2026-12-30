@@ -327,20 +327,24 @@ end
 local function get_cgroup_cpuset_count(paths)
     local sources = {}
     if paths.v1.cpuset ~= nil then
-        table.insert(sources, {'/sys/fs/cgroup/cpuset', paths.v1.cpuset})
+        table.insert(sources, {'/sys/fs/cgroup/cpuset', paths.v1.cpuset,
+            'cpuset.effective_cpus'})
     end
     if paths.v2 ~= nil then
-        table.insert(sources, {'/sys/fs/cgroup', paths.v2})
+        table.insert(sources, {'/sys/fs/cgroup', paths.v2,
+            'cpuset.cpus.effective'})
     end
 
     for _, source in ipairs(sources) do
         for _, dir in ipairs(cgroup_dirs(source[1], source[2])) do
-            local content = read_file(dir .. '/cpuset.cpus.effective')
+            for _, file_name in ipairs({source[3], 'cpuset.cpus'}) do
+                local content = read_file(dir .. '/' .. file_name)
 
-            if content ~= nil then
-                local count = count_cpu_list(content:match('^%s*(.-)%s*$'))
-                if count ~= nil then
-                    return count
+                if content ~= nil then
+                    local count = count_cpu_list(content:match('^%s*(.-)%s*$'))
+                    if count ~= nil then
+                        return count
+                    end
                 end
             end
         end

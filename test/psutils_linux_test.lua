@@ -208,10 +208,26 @@ g.test_get_cpu_count_v1 = function(cg)
                 'cgroup_v1_cpu_quota',
             ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_period_us'] =
                 'cgroup_v1_cpu_period',
-            ['/sys/fs/cgroup/cpuset/docker/abc/cpuset.cpus.effective'] =
+            ['/sys/fs/cgroup/cpuset/docker/abc/cpuset.effective_cpus'] =
                 'cgroup_cpuset_effective_limited',
         },
         expected = 1.5,
+    })
+end
+
+g.test_get_cpu_count_v1_cpuset_binding = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+            ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_quota_us'] =
+                'cgroup_v1_cpu_quota',
+            ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_period_us'] =
+                'cgroup_v1_cpu_period',
+            ['/sys/fs/cgroup/cpuset/docker/abc/cpuset.effective_cpus'] =
+                'cgroup_cpuset_effective_1cpu',
+        },
+        expected = 1,
     })
 end
 
