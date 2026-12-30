@@ -602,6 +602,52 @@ g.test_memory_limit_metric_unknown = function(cg)
     end)
 end
 
+g.test_memory_limit_inflight_disable = function(cg)
+    cg.server:exec(function()
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local psutils_linux = require('metrics.psutils.psutils_linux')
+
+        metrics.clear()
+        metrics.cfg{include = {'memory_limit'}, exclude = {}}
+
+        local original_get = psutils_linux.get_memory_limit
+        local in_get = fiber.channel(1)
+        local release = fiber.channel(1)
+        local done = fiber.channel(1)
+
+        local ok, err = pcall(function()
+            psutils_linux.get_memory_limit = function()
+                in_get:put(true)
+                release:get()
+                return 1024
+            end
+
+            fiber.new(function()
+                metrics.collect{invoke_callbacks = true}
+                done:put(true)
+            end)
+
+            t.assert_equals(in_get:get(), true)
+            metrics.cfg{include = 'none'}
+            release:put(true)
+            t.assert_equals(done:get(), true)
+
+            t.assert_equals(metrics.collect(), {})
+            for _, collector in pairs(metrics.collectors()) do
+                t.assert_not_equals(collector.name, 'tnt_memory_limit')
+            end
+        end)
+
+        psutils_linux.get_memory_limit = original_get
+        metrics.cfg{include = {'memory_limit'}, exclude = {}}
+        metrics.clear()
+        if not ok then
+            error(err)
+        end
+    end)
+end
+
 g.test_cpu_busy_time_metric_read_error = function(cg)
     cg.server:exec(function()
         local metrics = require('metrics')

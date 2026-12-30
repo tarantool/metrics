@@ -70,6 +70,22 @@ g.test_cartridge_hotreload_preserves_cfg_state = function(cg)
     end)
 end
 
+g.test_hotreload_preserves_memory_limit_list = function(cg)
+    cg.server:exec(function()
+        local metrics = require('metrics')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        metrics.clear()
+        metrics.cfg{include = {'memory_limit'}, exclude = {}}
+        local observations = metrics.collect{invoke_callbacks = true}
+        t.assert_not_equals(utils.find_metric('tnt_memory_limit', observations), nil)
+
+        metrics = rawget(_G, 'package_reload')()
+        metrics.cfg{include = 'none'}
+        t.assert_equals(metrics.collect(), {})
+    end)
+end
+
 g.test_hotreload_preserves_ssl_source = function(cg)
     cg.server:exec(function()
         local metrics = require('metrics')
