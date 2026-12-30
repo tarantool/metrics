@@ -774,20 +774,20 @@ g.test_memory_limit_inflight_disable_manual_callback = function(cg)
             memory.update()
         end
         metrics.register_callback(wrapper)
+        local original_get = psutils_linux.get_memory_limit
         -- The default mock files have no /proc/meminfo, so the limit is
         -- unknown and no gauge is registered; stub it for the setup phase.
         psutils_linux.get_memory_limit = function()
             return 1024
         end
-        local observations = metrics.collect{invoke_callbacks = true}
-        t.assert_not_equals(utils.find_metric('tnt_memory_limit', observations), nil)
-
-        local original_get = psutils_linux.get_memory_limit
         local in_get = fiber.channel(1)
         local release = fiber.channel(1)
         local done = fiber.channel(1)
 
         local ok, err = pcall(function()
+            local observations = metrics.collect{invoke_callbacks = true}
+            t.assert_not_equals(utils.find_metric('tnt_memory_limit', observations), nil)
+
             psutils_linux.get_memory_limit = function()
                 in_get:put(true)
                 release:get()
