@@ -177,6 +177,116 @@ local function get_cgroup_paths()
     return paths
 end
 
+local function unescape_mountinfo_path(path)
+    return (path:gsub('\\(%d%d%d)', function(octal)
+        return string.char(tonumber(octal, 8))
+    end))
+end
+
+local function parse_mountinfo()
+    local content = read_file('/proc/self/mountinfo')
+    if content == nil then
+        return nil
+    end
+
+    local mounts = {}
+    for line in string.gmatch(content, '[^\r\n]+') do
+        local separator = line:find(' - ', 1, true)
+        if separator ~= nil then
+            local head = string.split(line:sub(1, separator - 1), ' ')
+            local tail = string.split(line:sub(separator + 3), ' ')
+            -- Head fields: mount id, parent id, major:minor, root,
+            -- mount point, mount options, optional fields.
+            -- Tail fields: filesystem type, source, super options.
+            if #head >= 6 and #tail >= 3 then
+                local options = {}
+                for option in string.gmatch(tail[3], '[^,]+') do
+                    options[option] = true
+                end
+                table.insert(mounts, {
+                    root = unescape_mountinfo_path(head[4]),
+                    prefix = unescape_mountinfo_path(head[5]),
+                    fstype = tail[1],
+                    options = options,
+                })
+            end
+        end
+    end
+
+    return mounts
+end
+
+-- Returns the cgroup path relative to the mount root, or nil if the cgroup
+-- is not visible through the mount.
+local function mount_sub_path(root, cgroup_path)
+    if cgroup_path == nil then
+        return nil
+    end
+
+    if #root > 1 and root:sub(-1) == '/' then
+        root = root:sub(1, -2)
+    end
+    if cgroup_path:sub(1, 1) ~= '/' then
+        cgroup_path = '/' .. cgroup_path
+    end
+
+    if root == '/' or root == '' then
+        return cgroup_path
+    end
+    if cgroup_path == root then
+        return '/'
+    end
+    if cgroup_path:sub(1, #root + 1) == root .. '/' then
+        return cgroup_path:sub(#root + 1)
+    end
+
+    return nil
+end
+
+-- Resolves cgroup paths from /proc/self/cgroup to the filesystem locations
+-- using the mount root and mount point from /proc/self/mountinfo. Returns a
+-- list of {prefix, sub_path} pairs per hierarchy, where prefix is a mount
+-- point and sub_path is the cgroup path relative to the mount root.
+local function get_cgroup_mounts(paths)
+    paths = paths or get_cgroup_paths()
+    local mounts = {v1 = {}, v2 = {}}
+    local mountinfo = parse_mountinfo()
+
+    if paths.v2 ~= nil and mountinfo ~= nil then
+        for _, mount in ipairs(mountinfo) do
+            if mount.fstype == 'cgroup2' then
+                local sub_path = mount_sub_path(mount.root, paths.v2)
+                if sub_path ~= nil then
+                    table.insert(mounts.v2, {
+                        prefix = mount.prefix,
+                        sub_path = sub_path,
+                    })
+                end
+            end
+        end
+    end
+
+    for _, controller in ipairs({'memory', 'cpu', 'cpuacct', 'cpuset'}) do
+        local cgroup_path = paths.v1[controller]
+        if cgroup_path ~= nil and mountinfo ~= nil then
+            for _, mount in ipairs(mountinfo) do
+                if mount.fstype == 'cgroup' and mount.options[controller] then
+                    local sub_path = mount_sub_path(mount.root, cgroup_path)
+                    if sub_path ~= nil then
+                        mounts.v1[controller] = mounts.v1[controller] or {}
+                        table.insert(mounts.v1[controller], {
+                            prefix = mount.prefix,
+                            sub_path = sub_path,
+                        })
+                    end
+                end
+            end
+        end
+    end
+
+    return mounts
+end
+
 local function cgroup_dirs(prefix, sub_path)
     local dirs = {}
     if sub_path == nil or sub_path == '' then
@@ -241,10 +351,10 @@ local function get_cgroup_limit(dirs, file_name, normalize)
     return min_limit
 end
 
-local function get_cgroup_memory_limit(paths)
-    if paths.v1.memory ~= nil then
+local function get_cgroup_memory_limit(mounts)
+    for _, mount in ipairs(mounts.v1.memory or {}) do
         local limit = get_cgroup_limit(
-            cgroup_dirs('/sys/fs/cgroup/memory', paths.v1.memory),
+            cgroup_dirs(mount.prefix, mount.sub_path),
             'memory.limit_in_bytes',
             normalize_cgroup_v1_limit)
         if limit ~= nil then
@@ -252,9 +362,9 @@ local function get_cgroup_memory_limit(paths)
         end
     end
 
-    if paths.v2 ~= nil then
+    for _, mount in ipairs(mounts.v2) do
         local limit = get_cgroup_limit(
-            cgroup_dirs('/sys/fs/cgroup', paths.v2),
+            cgroup_dirs(mount.prefix, mount.sub_path),
             'memory.max')
         if limit ~= nil then
             return limit
@@ -264,23 +374,21 @@ local function get_cgroup_memory_limit(paths)
     return nil
 end
 
-local function get_hierarchical_memory_limit(paths)
-    if paths.v1.memory == nil then
-        return nil
-    end
-
+local function get_hierarchical_memory_limit(mounts)
     local min_limit = nil
-    for _, dir in ipairs(cgroup_dirs('/sys/fs/cgroup/memory', paths.v1.memory)) do
-        local content = read_file(dir .. '/memory.stat')
+    for _, mount in ipairs(mounts.v1.memory or {}) do
+        for _, dir in ipairs(cgroup_dirs(mount.prefix, mount.sub_path)) do
+            local content = read_file(dir .. '/memory.stat')
 
-        if content ~= nil then
-            local value = content:match('hierarchical_memory_limit%s+(%d+)')
-            local limit = tonumber(value)
+            if content ~= nil then
+                local value = content:match('hierarchical_memory_limit%s+(%d+)')
+                local limit = tonumber(value)
 
-            if limit ~= nil then
-                limit = normalize_cgroup_v1_limit(limit)
-                if limit ~= nil and (min_limit == nil or limit < min_limit) then
-                    min_limit = limit
+                if limit ~= nil then
+                    limit = normalize_cgroup_v1_limit(limit)
+                    if limit ~= nil and (min_limit == nil or limit < min_limit) then
+                        min_limit = limit
+                    end
                 end
             end
         end
@@ -305,10 +413,10 @@ local function get_meminfo_total()
 end
 
 local function get_memory_limit()
-    local paths = get_cgroup_paths()
+    local mounts = get_cgroup_mounts()
     local total = get_meminfo_total()
-    local limit = get_cgroup_memory_limit(paths)
-    local hierarchical_limit = get_hierarchical_memory_limit(paths)
+    local limit = get_cgroup_memory_limit(mounts)
+    local hierarchical_limit = get_hierarchical_memory_limit(mounts)
 
     if hierarchical_limit ~= nil and
             (limit == nil or hierarchical_limit < limit) then
@@ -357,15 +465,13 @@ local function get_affinity_cpu_count()
     return count_cpu_list(allowed)
 end
 
-local function get_cgroup_cpuset_count(paths)
+local function get_cgroup_cpuset_count(mounts)
     local sources = {}
-    if paths.v1.cpuset ~= nil then
-        table.insert(sources, {'/sys/fs/cgroup/cpuset', paths.v1.cpuset,
-            'cpuset.effective_cpus'})
+    for _, mount in ipairs(mounts.v1.cpuset or {}) do
+        table.insert(sources, {mount.prefix, mount.sub_path, 'cpuset.effective_cpus'})
     end
-    if paths.v2 ~= nil then
-        table.insert(sources, {'/sys/fs/cgroup', paths.v2,
-            'cpuset.cpus.effective'})
+    for _, mount in ipairs(mounts.v2) do
+        table.insert(sources, {mount.prefix, mount.sub_path, 'cpuset.cpus.effective'})
     end
 
     for _, source in ipairs(sources) do
@@ -386,52 +492,14 @@ local function get_cgroup_cpuset_count(paths)
     return nil
 end
 
-local function get_cgroup_v1_cpu_quota(paths)
-    local sub_path = paths.v1.cpu
-    if sub_path == nil then
-        return nil
-    end
-
-    for _, prefix in ipairs({'/sys/fs/cgroup/cpu,cpuacct', '/sys/fs/cgroup/cpu'}) do
-        local min_cpus = nil
-        for _, dir in ipairs(cgroup_dirs(prefix, sub_path)) do
+local function get_cgroup_v1_cpu_quota(mounts)
+    local min_cpus = nil
+    for _, mount in ipairs(mounts.v1.cpu or {}) do
+        for _, dir in ipairs(cgroup_dirs(mount.prefix, mount.sub_path)) do
             local quota = read_number_file(dir .. '/cpu.cfs_quota_us')
             local period = read_number_file(dir .. '/cpu.cfs_period_us')
 
             if quota ~= nil and period ~= nil and quota > 0 and period > 0 then
-                local cpus = quota / period
-                if min_cpus == nil or cpus < min_cpus then
-                    min_cpus = cpus
-                end
-            end
-        end
-
-        if min_cpus ~= nil then
-            return min_cpus
-        end
-    end
-
-    return nil
-end
-
-local function get_cgroup_v2_cpu_quota(paths)
-    if paths.v2 == nil then
-        return nil
-    end
-
-    local min_cpus = nil
-    for _, dir in ipairs(cgroup_dirs('/sys/fs/cgroup', paths.v2)) do
-        local content = read_file(dir .. '/cpu.max')
-        if content ~= nil then
-            local quota_raw, period_raw = content:match('^%s*(%S+)%s*(%S*)')
-            local period = 100000
-            if period_raw ~= nil and period_raw ~= '' then
-                period = tonumber(period_raw)
-            end
-
-            local quota = tonumber(quota_raw)
-            if quota_raw ~= 'max' and quota ~= nil and period ~= nil and
-                    quota > 0 and period > 0 then
                 local cpus = quota / period
                 if min_cpus == nil or cpus < min_cpus then
                     min_cpus = cpus
@@ -443,68 +511,90 @@ local function get_cgroup_v2_cpu_quota(paths)
     return min_cpus
 end
 
-local function get_cgroup_cpu_quota(paths)
-    local quota = get_cgroup_v1_cpu_quota(paths)
+local function get_cgroup_v2_cpu_quota(mounts)
+    local min_cpus = nil
+    for _, mount in ipairs(mounts.v2) do
+        for _, dir in ipairs(cgroup_dirs(mount.prefix, mount.sub_path)) do
+            local content = read_file(dir .. '/cpu.max')
+            if content ~= nil then
+                local quota_raw, period_raw = content:match('^%s*(%S+)%s*(%S*)')
+                local period = 100000
+                if period_raw ~= nil and period_raw ~= '' then
+                    period = tonumber(period_raw)
+                end
+
+                local quota = tonumber(quota_raw)
+                if quota_raw ~= 'max' and quota ~= nil and period ~= nil and
+                        quota > 0 and period > 0 then
+                    local cpus = quota / period
+                    if min_cpus == nil or cpus < min_cpus then
+                        min_cpus = cpus
+                    end
+                end
+            end
+        end
+    end
+
+    return min_cpus
+end
+
+local function get_cgroup_cpu_quota(mounts)
+    local quota = get_cgroup_v1_cpu_quota(mounts)
     if quota ~= nil then
         return quota
     end
 
-    return get_cgroup_v2_cpu_quota(paths)
+    return get_cgroup_v2_cpu_quota(mounts)
 end
 
-local function get_cgroup_v1_cpu_time(paths)
-    local sub_path = paths.v1.cpuacct
-    if sub_path == nil then
-        return nil, false
-    end
-
-    for _, prefix in ipairs({'/sys/fs/cgroup/cpu,cpuacct', '/sys/fs/cgroup/cpuacct'}) do
-        local leaf = cgroup_dirs(prefix, sub_path)[1]
+local function get_cgroup_v1_cpu_time(mounts)
+    local selected = mounts.v1.cpuacct ~= nil
+    for _, mount in ipairs(mounts.v1.cpuacct or {}) do
+        local leaf = cgroup_dirs(mount.prefix, mount.sub_path)[1]
         local usage = read_number_file(leaf .. '/cpuacct.usage')
         if usage ~= nil and usage >= 0 then
             return usage / 1e9 * clock_ticks, true
         end
     end
 
-    return nil, true
+    return nil, selected
 end
 
-local function get_cgroup_v2_cpu_time(paths)
-    if paths.v2 == nil then
-        return nil, false
+local function get_cgroup_v2_cpu_time(mounts)
+    local selected = next(mounts.v2) ~= nil
+    for _, mount in ipairs(mounts.v2) do
+        local leaf = cgroup_dirs(mount.prefix, mount.sub_path)[1]
+        local content = read_file(leaf .. '/cpu.stat')
+        if content ~= nil then
+            local usage = tonumber(content:match('usage_usec%s+(%d+)'))
+            if usage == nil then
+                log.verbose('failed to parse usage_usec from %s/cpu.stat', leaf)
+            else
+                return usage / 1e6 * clock_ticks, true
+            end
+        end
     end
 
-    local leaf = cgroup_dirs('/sys/fs/cgroup', paths.v2)[1]
-    local content = read_file(leaf .. '/cpu.stat')
-    if content == nil then
-        return nil, true
-    end
-
-    local usage = tonumber(content:match('usage_usec%s+(%d+)'))
-    if usage == nil then
-        log.verbose('failed to parse usage_usec from %s/cpu.stat', leaf)
-        return nil, true
-    end
-
-    return usage / 1e6 * clock_ticks, true
+    return nil, selected
 end
 
 local function get_cpu_busy_time()
     local paths = get_cgroup_paths()
+    local mounts = get_cgroup_mounts(paths)
 
-    local cgroup_time, selected = get_cgroup_v1_cpu_time(paths)
+    local cgroup_time, selected = get_cgroup_v1_cpu_time(mounts)
     if cgroup_time ~= nil then
         return cgroup_time
     end
-    if selected then
+    if selected or paths.v1.cpuacct ~= nil then
         return nil
     end
 
-    cgroup_time, selected = get_cgroup_v2_cpu_time(paths)
+    cgroup_time, selected = get_cgroup_v2_cpu_time(mounts)
     if cgroup_time ~= nil then
         return cgroup_time
     end
-    if selected then
+    if selected or paths.v2 ~= nil then
         return nil
     end
 
@@ -516,7 +606,7 @@ local function get_cpu_time()
 end
 
 local function get_cpu_count()
-    local paths = get_cgroup_paths()
+    local mounts = get_cgroup_mounts()
 
     local limits = {}
 
@@ -525,12 +615,12 @@ local function get_cpu_count()
         table.insert(limits, affinity)
     end
 
-    local cpuset = get_cgroup_cpuset_count(paths)
+    local cpuset = get_cgroup_cpuset_count(mounts)
     if cpuset ~= nil then
         table.insert(limits, cpuset)
     end
 
-    local quota = get_cgroup_cpu_quota(paths)
+    local quota = get_cgroup_cpu_quota(mounts)
     if quota ~= nil then
         if affinity == nil and cpuset == nil then
             local host_cpus = get_nprocs_conf()

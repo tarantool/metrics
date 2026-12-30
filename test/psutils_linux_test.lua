@@ -193,6 +193,7 @@ g.test_get_cpu_count_v2 = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/proc/self/status'] = 'proc_self_status',
             ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
                 'cgroup_cpuset_effective_limited',
@@ -208,6 +209,7 @@ g.test_get_cpu_count_v2_cpuset = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
                 'cgroup_cpuset_effective_limited',
         },
@@ -220,6 +222,7 @@ g.test_get_cpu_count_v1 = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_quota_us'] =
                 'cgroup_v1_cpu_quota',
             ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_period_us'] =
@@ -236,6 +239,7 @@ g.test_get_cpu_count_v1_cpuset_binding = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_quota_us'] =
                 'cgroup_v1_cpu_quota',
             ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpu.cfs_period_us'] =
@@ -252,6 +256,7 @@ g.test_get_cpu_count_quota_capped_by_host = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_huge',
         },
         expected = 10000,
@@ -264,6 +269,7 @@ g.test_get_cpu_count_v2_child_quota = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_1_5cpus',
             ['/sys/fs/cgroup/test.slice/cpu.max'] = 'cgroup_cpu_max_limited',
         },
@@ -276,6 +282,7 @@ g.test_get_cpu_count_v2_parent_quota = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_3cpus',
             ['/sys/fs/cgroup/test.slice/cpu.max'] = 'cgroup_cpu_max_limited',
         },
@@ -288,6 +295,7 @@ g.test_get_cpu_count_combined_affinity = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/proc/self/status'] = 'proc_self_status_2cpus',
             ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
                 'cgroup_cpuset_effective_limited',
@@ -302,6 +310,7 @@ g.test_get_cpu_count_combined_cpuset = function(cg)
         method = 'get_cpu_count',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/proc/self/status'] = 'proc_self_status',
             ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
                 'cgroup_cpuset_effective_limited',
@@ -325,6 +334,7 @@ g.test_get_cpu_busy_time_v2_read_error = function(cg)
         with_process_files = true,
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
         },
         expected = nil,
     })
@@ -336,6 +346,7 @@ g.test_get_cpu_busy_time_v1_read_error = function(cg)
         with_process_files = true,
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
         },
         expected = nil,
     })
@@ -346,6 +357,7 @@ g.test_get_cpu_busy_time_v2 = function(cg)
         method = 'get_cpu_busy_time',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/test.slice/app.scope/cpu.stat'] = 'cgroup_v2_cpu_stat',
         },
         expected_seconds = 0.25,
@@ -357,10 +369,50 @@ g.test_get_cpu_busy_time_v1 = function(cg)
         method = 'get_cpu_busy_time',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage'] =
                 'cgroup_v1_cpuacct_usage',
         },
         expected_seconds = 0.25,
+    })
+end
+
+g.test_get_cpu_busy_time_v2_mount_root = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_busy_time',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_mount_root',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2_mount_root',
+            ['/sys/fs/cgroup/app/cpu.stat'] = 'cgroup_v2_cpu_stat',
+        },
+        expected_seconds = 0.25,
+    })
+end
+
+g.test_get_cpu_busy_time_v2_hybrid = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_busy_time',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_hybrid',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2_hybrid',
+            ['/sys/fs/cgroup/unified/test.slice/app.scope/cpu.stat'] =
+                'cgroup_v2_cpu_stat',
+        },
+        expected_seconds = 0.25,
+    })
+end
+
+g.test_get_cpu_count_v2_mount_root = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_mount_root',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2_mount_root',
+            ['/sys/fs/cgroup/app/cpuset.cpus.effective'] =
+                'cgroup_cpuset_effective_limited',
+            ['/sys/fs/cgroup/app/cpu.max'] = 'cgroup_cpu_max_3cpus',
+        },
+        expected = 3,
     })
 end
 
@@ -370,6 +422,7 @@ g.test_get_memory_cgroup_max = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max',
         },
         expected = 16036452 * 1024,
@@ -382,6 +435,7 @@ g.test_get_memory_cgroup_max_limited = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_limited',
         },
         expected = 2147483648,
@@ -394,6 +448,7 @@ g.test_get_memory_cgroup_invalid = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_invalid',
         },
         expected = 16036452 * 1024,
@@ -406,6 +461,7 @@ g.test_get_memory_cgroup_capped_by_host = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_large',
         },
         expected = 16036452 * 1024,
@@ -418,6 +474,7 @@ g.test_get_memory_cgroup_v2_nested = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/test.slice/app.scope/memory.max'] = 'cgroup_memory_max_4gb',
             ['/sys/fs/cgroup/test.slice/memory.max'] = 'cgroup_memory_max_limited',
         },
@@ -431,6 +488,7 @@ g.test_get_memory_cgroup_v2_nested_child_wins = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/test.slice/app.scope/memory.max'] = 'cgroup_memory_max_limited',
             ['/sys/fs/cgroup/test.slice/memory.max'] = 'cgroup_memory_max_4gb',
         },
@@ -444,6 +502,7 @@ g.test_get_memory_cgroup_v1 = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
                 'cgroup_v1_limit_bytes_limited',
             ['/sys/fs/cgroup/memory/docker/memory.limit_in_bytes'] =
@@ -461,6 +520,7 @@ g.test_get_memory_cgroup_v1_hierarchical = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
                 'cgroup_v1_limit_bytes_unlimited',
             ['/sys/fs/cgroup/memory/docker/abc/memory.stat'] =
@@ -476,6 +536,7 @@ g.test_get_memory_cgroup_v1_limit_below_host_hierarchical = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
                 'cgroup_v1_limit_bytes_4gb',
             ['/sys/fs/cgroup/memory/docker/abc/memory.stat'] =
@@ -491,6 +552,7 @@ g.test_get_memory_cgroup_v1_limit_above_host_hierarchical = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
                 'cgroup_v1_limit_bytes_large',
             ['/sys/fs/cgroup/memory/docker/abc/memory.stat'] =
@@ -506,6 +568,7 @@ g.test_get_memory_cgroup_v1_unlimited = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo_no_total',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1',
             ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
                 'cgroup_v1_limit_bytes_unlimited',
         },
@@ -519,9 +582,51 @@ g.test_get_memory_meminfo_no_total = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo_no_total',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max',
         },
         expected = nil,
+    })
+end
+
+g.test_get_memory_cgroup_v2_mount_root = function(cg)
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_mount_root',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2_mount_root',
+            ['/sys/fs/cgroup/app/memory.max'] = 'cgroup_memory_max_4gb',
+        },
+        expected = 4294967296,
+    })
+end
+
+g.test_get_memory_cgroup_v2_hybrid = function(cg)
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_hybrid',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2_hybrid',
+            ['/sys/fs/cgroup/unified/test.slice/app.scope/memory.max'] =
+                'cgroup_memory_max_4gb',
+        },
+        expected = 4294967296,
+    })
+end
+
+g.test_get_memory_cgroup_v1_mount_root = function(cg)
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_mount_root',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v1_mount_root',
+            ['/sys/fs/cgroup/memory/app/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_limited',
+        },
+        expected = 2147483648,
     })
 end
 
@@ -531,6 +636,7 @@ g.test_get_memory_meminfo_no_total_cgroup_limited = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo_no_total',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_limited',
         },
         expected = 2147483648,
@@ -543,6 +649,7 @@ g.test_memory_limit_metric = function(cg)
         files = {
             ['/proc/meminfo'] = 'proc_meminfo',
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/sys/fs/cgroup/memory.max'] = 'cgroup_memory_max_limited',
         },
         expected = {
@@ -565,11 +672,13 @@ g.test_memory_limit_metric_unknown = function(cg)
         local unknown_files = {
             ['/proc/meminfo'] = psutils_mock.proc_meminfo_no_total,
             ['/proc/self/cgroup'] = psutils_mock.proc_self_cgroup_v2,
+            ['/proc/self/mountinfo'] = psutils_mock.proc_self_mountinfo_v2,
             ['/sys/fs/cgroup/memory.max'] = psutils_mock.cgroup_memory_max,
         }
         local known_files = {
             ['/proc/meminfo'] = psutils_mock.proc_meminfo,
             ['/proc/self/cgroup'] = psutils_mock.proc_self_cgroup_v2,
+            ['/proc/self/mountinfo'] = psutils_mock.proc_self_mountinfo_v2,
             ['/sys/fs/cgroup/memory.max'] = psutils_mock.cgroup_memory_max_limited,
         }
 
@@ -658,6 +767,7 @@ g.test_cpu_busy_time_metric_read_error = function(cg)
         local function make_files(with_cpu_stat)
             local files = table.copy(psutils_mock.process_files)
             files['/proc/self/cgroup'] = psutils_mock.proc_self_cgroup_v2_nested
+            files['/proc/self/mountinfo'] = psutils_mock.proc_self_mountinfo_v2
             if with_cpu_stat then
                 files['/sys/fs/cgroup/test.slice/app.scope/cpu.stat'] =
                     psutils_mock.cgroup_v2_cpu_stat
@@ -700,6 +810,7 @@ g.test_cpu_metrics = function(cg)
         with_process_files = true,
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/proc/self/mountinfo'] = 'proc_self_mountinfo_v2',
             ['/proc/self/status'] = 'proc_self_status',
             ['/sys/fs/cgroup/test.slice/app.scope/cpu.stat'] = 'cgroup_v2_cpu_stat',
             ['/sys/fs/cgroup/test.slice/app.scope/cpuset.cpus.effective'] =
