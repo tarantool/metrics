@@ -660,6 +660,9 @@ They are only available on Linux.
                 is the total number of processors configured by the operating
                 system.
         *   -   ``tnt_cpu_time``
+            -   Host CPU time: total CPU time in clock ticks from
+                ``/proc/stat``, including idle and iowait.
+        *   -   ``tnt_cpu_busy_time``
             -   Total CPU busy time in clock ticks. When cgroup CPU accounting
                 is available (cgroup v1 ``cpuacct`` or cgroup v2 ``cpu.stat``),
                 the cgroup CPU time is reported; otherwise the host CPU busy

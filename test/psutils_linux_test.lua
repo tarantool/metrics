@@ -32,7 +32,7 @@ g.after_all(utils.drop_server)
 g.test_get_cpu_time = function(cg)
     cg.server:exec(function()
         local psutils_linux = require('metrics.psutils.psutils_linux')
-        local expected = 12197
+        local expected = 138758
         t.assert_equals(psutils_linux.get_cpu_time(), expected)
     end)
 end
@@ -283,9 +283,17 @@ g.test_get_cpu_count_combined_cpuset = function(cg)
     })
 end
 
-g.test_get_cpu_time_v2 = function(cg)
+g.test_get_cpu_busy_time_host = function(cg)
     check_scenario(cg, {
-        method = 'get_cpu_time',
+        method = 'get_cpu_busy_time',
+        with_process_files = true,
+        expected = 12197,
+    })
+end
+
+g.test_get_cpu_busy_time_v2 = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_busy_time',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
             ['/sys/fs/cgroup/test.slice/app.scope/cpu.stat'] = 'cgroup_v2_cpu_stat',
@@ -294,9 +302,9 @@ g.test_get_cpu_time_v2 = function(cg)
     })
 end
 
-g.test_get_cpu_time_v1 = function(cg)
+g.test_get_cpu_busy_time_v1 = function(cg)
     check_scenario(cg, {
-        method = 'get_cpu_time',
+        method = 'get_cpu_busy_time',
         files = {
             ['/proc/self/cgroup'] = 'proc_self_cgroup_v1_cpu',
             ['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage'] =
@@ -564,8 +572,13 @@ g.test_cpu_metrics = function(cg)
             },
             {
                 name = 'tnt_cpu_time',
-                value_seconds = 0.25,
+                value = 138758,
                 help = 'Total CPU time on a host or in a container',
+            },
+            {
+                name = 'tnt_cpu_busy_time',
+                value_seconds = 0.25,
+                help = 'Total CPU busy time on a host or in a container',
             },
         },
     })

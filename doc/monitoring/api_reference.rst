@@ -1007,6 +1007,9 @@ To enable CPU metrics, first register a callback function:
     # HELP tnt_cpu_time Total CPU time on a host or in a container
     # TYPE tnt_cpu_time gauge
     tnt_cpu_time 15006759
+    # HELP tnt_cpu_busy_time Total CPU busy time on a host or in a container
+    # TYPE tnt_cpu_busy_time gauge
+    tnt_cpu_busy_time 1234567
     # HELP tnt_cpu_thread Tarantool thread cpu time
     # TYPE tnt_cpu_thread gauge
     tnt_cpu_thread{thread_name="coio",file_name="init.lua",thread_pid="699",kind="system"} 160
@@ -1021,7 +1024,7 @@ To enable CPU metrics, first register a callback function:
 ..  code-block:: text
 
     sum by (thread_name) (idelta(tnt_cpu_thread[$__interval]))
-      / scalar(idelta(tnt_cpu_total[$__interval]) / tnt_cpu_count)
+      / scalar(idelta(tnt_cpu_time[$__interval]) / tnt_cpu_number)
 
 All psutils metric collectors have ``metainfo.default = true``.
 

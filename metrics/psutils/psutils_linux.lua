@@ -66,14 +66,37 @@ local function read_number_file(path)
     return tonumber(content:match('^%s*(.-)%s*$'))
 end
 
-local function get_host_cpu_time()
+local function get_host_cpu_times()
     local stats_raw = read_file('/proc/stat')
     if stats_raw == nil or #stats_raw == 0 then
         return nil
     end
 
     local stats = string.split(stats_raw, '\n')
-    local cpu_times = string.split(stats[1])
+    return string.split(stats[1])
+end
+
+local function get_host_cpu_time()
+    local cpu_times = get_host_cpu_times()
+    if cpu_times == nil then
+        return nil
+    end
+
+    local sum = 0.0
+    for i, cpu_time in ipairs(cpu_times) do
+        if i > 1 then
+            sum = sum + tonumber(cpu_time)
+        end
+    end
+
+    return sum
+end
+
+local function get_host_cpu_busy_time()
+    local cpu_times = get_host_cpu_times()
+    if cpu_times == nil then
+        return nil
+    end
 
     -- The fields are: user, nice, system, idle, iowait, irq, softirq,
     -- steal, guest, guest_nice. Idle and iowait are skipped to report the
@@ -456,7 +479,7 @@ local function get_cgroup_v2_cpu_time(paths)
     return usage / 1e6 * clock_ticks
 end
 
-local function get_cpu_time()
+local function get_cpu_busy_time()
     local paths = get_cgroup_paths()
 
     local cgroup_time = get_cgroup_v1_cpu_time(paths)
@@ -467,6 +490,10 @@ local function get_cpu_time()
         return cgroup_time
     end
 
+    return get_host_cpu_busy_time()
+end
+
+local function get_cpu_time()
     return get_host_cpu_time()
 end
 
@@ -506,6 +533,7 @@ end
 
 return {
     get_cpu_time = get_cpu_time,
+    get_cpu_busy_time = get_cpu_busy_time,
     get_process_cpu_time = get_process_cpu_time,
     get_process_stats = get_process_stats,
     get_cpu_count = get_cpu_count,

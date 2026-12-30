@@ -21,6 +21,10 @@ local function update_cpu_metrics()
         'Total CPU time on a host or in a container',
         psutils.get_cpu_time(), nil, nil, {default = true})
 
+    collectors_list.cpu_busy_time = utils.set_gauge('cpu_busy_time',
+        'Total CPU busy time on a host or in a container',
+        psutils.get_cpu_busy_time(), nil, nil, {default = true})
+
     local new_threads = {}
     for _, thread_info in ipairs(psutils.get_process_cpu_time()) do
         local labels = {
