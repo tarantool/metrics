@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tnt_memory_limit` metric. It reports the cgroup v1 or v2 memory limit
   when the instance runs in a container and falls back to the host RAM size
   otherwise.
+- `tnt_memory_limit` metric. It reports the effective cgroup v1 or v2 memory
+  limit visible to the instance (for containers and systemd services alike)
+  and falls back to the host RAM size when no finite limit is visible. The
+  `memory_limit` group is Linux-only and separate from the `memory` group;
+  the name `memory_limit` is no longer available as a custom selector.
 - `tnt_cpu_busy_time` metric. It reports the cgroup v1 or v2 CPU busy time
   when CPU accounting is available, and falls back to the host CPU busy time
   from `/proc/stat` (idle and iowait are excluded) otherwise.

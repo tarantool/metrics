@@ -25,7 +25,7 @@ local function update_memory_metrics()
         return
     end
     collectors_list.memory_limit = utils.set_gauge('memory_limit',
-        'Memory limit on a host or in a container',
+        'Memory limit from visible cgroups or host RAM size',
         memory_limit, nil, nil, {default = true})
 end
 

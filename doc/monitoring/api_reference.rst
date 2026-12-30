@@ -578,6 +578,13 @@ Metrics functions
     *   ``event_loop``
     *   ``config``
     *   ``cpu_extended``
+    *   ``memory_limit`` (Linux only)
+
+    ``memory_limit`` is a separate Linux-only group; enabling ``memory`` does
+    not enable it. The name ``memory_limit`` is reserved for this group and
+    cannot be used as a custom selector anymore. Applications that include or
+    exclude a custom ``memory_limit`` namespace should rename it or filter by
+    the full metric selector.
 
     See :ref:`metrics reference <metrics-reference>` for details.
     All metric collectors from the collection have ``metainfo.default = true``.

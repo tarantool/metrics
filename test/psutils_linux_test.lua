@@ -549,7 +549,7 @@ g.test_memory_limit_metric = function(cg)
             {
                 name = 'tnt_memory_limit',
                 value = 2147483648,
-                help = 'Memory limit on a host or in a container',
+                help = 'Memory limit from visible cgroups or host RAM size',
             },
         },
     })

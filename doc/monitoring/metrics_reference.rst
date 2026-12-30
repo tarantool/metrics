@@ -194,9 +194,12 @@ The following metrics provide a picture of memory usage by the Tarantool process
                 (struct ``txv``, struct ``vy_tx``, struct ``vy_read_interval``)
                 and tuples pinned for those objects.
         *   -   ``tnt_memory_limit``
-            -   Memory limit on a host or in a container.
-                In a container, the effective cgroup v1 or v2 memory limit is
-                used when set; otherwise the total host RAM size is reported.
+            -   Memory limit available to the instance, in bytes. It is
+                derived from the cgroup v1 or v2 limits visible to the process
+                and falls back to the host RAM size when no finite limit is
+                visible. Limits of systemd services are taken into account
+                in the same way as container limits; a private cgroup v2
+                namespace may hide a stricter parent limit.
 
 ..  _metrics-reference-memory_allocation:
 
