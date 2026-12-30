@@ -277,12 +277,11 @@ local function get_memory_limit()
     local paths = get_cgroup_paths()
     local total = get_meminfo_total()
     local limit = get_cgroup_memory_limit(paths)
+    local hierarchical_limit = get_hierarchical_memory_limit(paths)
 
-    if limit == nil or (total ~= nil and limit > total) then
-        local hierarchical_limit = get_hierarchical_memory_limit(paths)
-        if hierarchical_limit ~= nil then
-            limit = hierarchical_limit
-        end
+    if hierarchical_limit ~= nil and
+            (limit == nil or hierarchical_limit < limit) then
+        limit = hierarchical_limit
     end
 
     if limit ~= nil and (total == nil or limit <= total) then

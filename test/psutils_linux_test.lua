@@ -396,6 +396,21 @@ g.test_get_memory_cgroup_v1_hierarchical = function(cg)
     })
 end
 
+g.test_get_memory_cgroup_v1_limit_below_host_hierarchical = function(cg)
+    check_scenario(cg, {
+        method = 'get_memory_limit',
+        files = {
+            ['/proc/meminfo'] = 'proc_meminfo',
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v1',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.limit_in_bytes'] =
+                'cgroup_v1_limit_bytes_4gb',
+            ['/sys/fs/cgroup/memory/docker/abc/memory.stat'] =
+                'cgroup_v1_memory_stat_hierarchical',
+        },
+        expected = 1073741824,
+    })
+end
+
 g.test_get_memory_cgroup_v1_limit_above_host_hierarchical = function(cg)
     check_scenario(cg, {
         method = 'get_memory_limit',

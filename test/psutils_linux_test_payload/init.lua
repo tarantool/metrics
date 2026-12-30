@@ -23,6 +23,7 @@ local cgroup_memory_max_invalid = payload_dir .. '/cgroup_memory_max_invalid'
 local cgroup_memory_max_4gb = payload_dir .. '/cgroup_memory_max_4gb'
 local cgroup_memory_max_large = payload_dir .. '/cgroup_memory_max_large'
 local cgroup_v1_limit_bytes_limited = payload_dir .. '/cgroup_v1_limit_bytes_limited'
+local cgroup_v1_limit_bytes_4gb = payload_dir .. '/cgroup_v1_limit_bytes_4gb'
 local cgroup_v1_limit_bytes_unlimited = payload_dir .. '/cgroup_v1_limit_bytes_unlimited'
 local cgroup_v1_limit_bytes_large = payload_dir .. '/cgroup_v1_limit_bytes_large'
 local cgroup_v1_memory_stat_hierarchical = payload_dir .. '/cgroup_v1_memory_stat_hierarchical'
@@ -66,6 +67,7 @@ return {
     cgroup_memory_max_4gb = cgroup_memory_max_4gb,
     cgroup_memory_max_large = cgroup_memory_max_large,
     cgroup_v1_limit_bytes_limited = cgroup_v1_limit_bytes_limited,
+    cgroup_v1_limit_bytes_4gb = cgroup_v1_limit_bytes_4gb,
     cgroup_v1_limit_bytes_unlimited = cgroup_v1_limit_bytes_unlimited,
     cgroup_v1_limit_bytes_large = cgroup_v1_limit_bytes_large,
     cgroup_v1_memory_stat_hierarchical = cgroup_v1_memory_stat_hierarchical,
