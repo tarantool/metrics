@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tnt_cpu_number` is now container-aware: CPU affinity (of the main thread)
   and cgroup v1 or v2 CPU limits (cpuset and CPU quota) are taken into
   account; a quota without affinity or cpuset is capped by the host CPU count.
+  Previously it always reported the host processor count, so dashboards that
+  use it as a denominator of host-wide counters (for example,
+  `idelta(tnt_cpu_time) / tnt_cpu_number`) must take CPU limits into account;
+  for instance utilization use ratios over `tnt_cpu_busy_time` instead.
   `tnt_cpu_time` keeps reporting the host CPU time from `/proc/stat`.
 
 ### Fixed

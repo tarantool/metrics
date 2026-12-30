@@ -666,7 +666,10 @@ They are only available on Linux.
                 is available, the result is capped by the number of CPUs
                 configured by the operating system. On a host without limits,
                 this is the total number of processors configured by the
-                operating system.
+                operating system. When CPU limits are present, do not use
+                this metric as a denominator of host-wide counters such as
+                ``tnt_cpu_time``; compute instance utilization from
+                ``tnt_cpu_busy_time`` instead.
         *   -   ``tnt_cpu_time``
             -   Host CPU time: total CPU time in clock ticks from
                 ``/proc/stat``, including idle and iowait.
