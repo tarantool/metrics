@@ -92,6 +92,12 @@ local function check_scenario(cg, opts)
                 if params.expected_seconds ~= nil then
                     expected = params.expected_seconds * tonumber(ffi.C.sysconf(2))
                 end
+                if params.expected_cap_by_host_cpus then
+                    local host_cpus = ffi.C.get_nprocs_conf()
+                    if expected > host_cpus then
+                        expected = host_cpus
+                    end
+                end
                 t.assert_equals(psutils_linux[params.method](psutils_linux), expected)
                 return
             end
@@ -238,6 +244,18 @@ g.test_get_cpu_count_v1_cpuset_binding = function(cg)
                 'cgroup_cpuset_effective_1cpu',
         },
         expected = 1,
+    })
+end
+
+g.test_get_cpu_count_quota_capped_by_host = function(cg)
+    check_scenario(cg, {
+        method = 'get_cpu_count',
+        files = {
+            ['/proc/self/cgroup'] = 'proc_self_cgroup_v2_nested',
+            ['/sys/fs/cgroup/test.slice/app.scope/cpu.max'] = 'cgroup_cpu_max_huge',
+        },
+        expected = 10000,
+        expected_cap_by_host_cpus = true,
     })
 end
 

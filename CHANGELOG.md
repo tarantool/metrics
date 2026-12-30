@@ -20,8 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `tnt_cpu_number` is now container-aware: CPU affinity and cgroup v1 or v2
-  CPU limits (cpuset and CPU quota) are taken into account.
+- `tnt_cpu_number` is now container-aware: CPU affinity (of the main thread)
+  and cgroup v1 or v2 CPU limits (cpuset and CPU quota) are taken into
+  account; a quota without affinity or cpuset is capped by the host CPU count.
   `tnt_cpu_time` keeps reporting the host CPU time from `/proc/stat`.
 
 ### Fixed

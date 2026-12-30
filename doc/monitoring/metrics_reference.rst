@@ -656,9 +656,14 @@ They are only available on Linux.
             -   Number of processors available to the instance.
                 CPU affinity and cgroup v1 or v2 CPU limits (cpuset and CPU
                 quota) are taken into account; the value may be fractional
-                when a CPU quota is set. On a host without limits, this
-                is the total number of processors configured by the operating
-                system.
+                when a CPU quota is set. The CPU affinity is taken from the
+                ``Cpus_allowed_list`` of the main thread in
+                ``/proc/self/status``; if the WAL or iproto threads are pinned
+                separately, their affinity may differ. When only a CPU quota
+                is available, the result is capped by the number of CPUs
+                configured by the operating system. On a host without limits,
+                this is the total number of processors configured by the
+                operating system.
         *   -   ``tnt_cpu_time``
             -   Host CPU time: total CPU time in clock ticks from
                 ``/proc/stat``, including idle and iowait.

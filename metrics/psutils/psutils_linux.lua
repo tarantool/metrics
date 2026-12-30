@@ -344,6 +344,8 @@ local function count_cpu_list(value)
     return count
 end
 
+-- /proc/self/status reports the affinity of the main thread only; the WAL and
+-- iproto threads may have a different mask if they are pinned separately.
 local function get_affinity_cpu_count()
     local content = read_file('/proc/self/status')
     if content == nil then
@@ -530,6 +532,12 @@ local function get_cpu_count()
 
     local quota = get_cgroup_cpu_quota(paths)
     if quota ~= nil then
+        if affinity == nil and cpuset == nil then
+            local host_cpus = get_nprocs_conf()
+            if host_cpus ~= nil and quota > host_cpus then
+                quota = host_cpus
+            end
+        end
         table.insert(limits, quota)
     end
 

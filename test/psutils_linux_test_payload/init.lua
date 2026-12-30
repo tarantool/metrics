@@ -15,6 +15,7 @@ local cgroup_cpu_max_limited = payload_dir .. '/cgroup_cpu_max_limited'
 local cgroup_cpu_max_1_5cpus = payload_dir .. '/cgroup_cpu_max_1_5cpus'
 local cgroup_cpu_max_3cpus = payload_dir .. '/cgroup_cpu_max_3cpus'
 local cgroup_cpu_max_6cpus = payload_dir .. '/cgroup_cpu_max_6cpus'
+local cgroup_cpu_max_huge = payload_dir .. '/cgroup_cpu_max_huge'
 local cgroup_v2_cpu_stat = payload_dir .. '/cgroup_v2_cpu_stat'
 local cgroup_v1_cpu_quota = payload_dir .. '/cgroup_v1_cpu_quota'
 local cgroup_v1_cpu_period = payload_dir .. '/cgroup_v1_cpu_period'
@@ -61,6 +62,7 @@ return {
     cgroup_cpu_max_1_5cpus = cgroup_cpu_max_1_5cpus,
     cgroup_cpu_max_3cpus = cgroup_cpu_max_3cpus,
     cgroup_cpu_max_6cpus = cgroup_cpu_max_6cpus,
+    cgroup_cpu_max_huge = cgroup_cpu_max_huge,
     cgroup_v2_cpu_stat = cgroup_v2_cpu_stat,
     cgroup_v1_cpu_quota = cgroup_v1_cpu_quota,
     cgroup_v1_cpu_period = cgroup_v1_cpu_period,
