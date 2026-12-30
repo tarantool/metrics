@@ -13,9 +13,18 @@ state.collectors = state.collectors or {}
 local collectors_list = state.collectors
 
 local function update_memory_metrics()
+    -- Detect a mid-flight disable: either this update was unregistered as
+    -- a callback (the cfg group path), or the group was disabled through
+    -- delete_collectors() while a manual callback wrapper was in flight,
+    -- which clears the shared list. Both cases must not register the gauge
+    -- after the group has been disabled.
     local registered = registry.callbacks[update_memory_metrics] ~= nil
+    local had_collectors = next(collectors_list) ~= nil
     local memory_limit = psutils.get_memory_limit()
     if registered and registry.callbacks[update_memory_metrics] == nil then
+        return
+    end
+    if had_collectors and next(collectors_list) == nil then
         return
     end
     if memory_limit == nil then

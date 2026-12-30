@@ -17,12 +17,21 @@ local threads = state.threads
 local instance_file = arg[0]
 
 local function update_cpu_metrics()
+    -- Detect a mid-flight disable: either this update was unregistered as
+    -- a callback (the cfg group path), or the group was disabled through
+    -- delete_collectors() while a manual callback wrapper was in flight,
+    -- which clears the shared list. Both cases must not register gauges
+    -- after the group has been disabled.
     local registered = registry.callbacks[update_cpu_metrics] ~= nil
+    local had_collectors = next(collectors_list) ~= nil
     local cpu_number = psutils.get_cpu_count()
     local cpu_time = psutils.get_cpu_time()
     local cpu_busy_time = psutils.get_cpu_busy_time()
     local process_cpu_time = psutils.get_process_cpu_time()
     if registered and registry.callbacks[update_cpu_metrics] == nil then
+        return
+    end
+    if had_collectors and next(collectors_list) == nil then
         return
     end
 
@@ -66,12 +75,17 @@ local function update_cpu_metrics()
         new_threads[thread_info.pid] = labels
     end
 
-    for _, thread_info in pairs(threads) do
-        thread_info.kind = 'user'
-        collectors_list.cpu_thread:remove(thread_info)
+    -- The list may be cleared without the threads (a group disable calls
+    -- delete_collectors() on the list only), so guard the cleanup: with an
+    -- empty process list the cpu_thread gauge may not exist.
+    if collectors_list.cpu_thread ~= nil then
+        for _, thread_info in pairs(threads) do
+            thread_info.kind = 'user'
+            collectors_list.cpu_thread:remove(thread_info)
 
-        thread_info.kind = 'system'
-        collectors_list.cpu_thread:remove(thread_info)
+            thread_info.kind = 'system'
+            collectors_list.cpu_thread:remove(thread_info)
+        end
     end
     state.threads = new_threads
     threads = new_threads
@@ -79,6 +93,7 @@ end
 
 local function clear_cpu_metrics()
     utils.delete_collectors(collectors_list)
+    table.clear(state.threads)
 end
 
 return {

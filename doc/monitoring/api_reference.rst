@@ -1028,19 +1028,19 @@ To enable CPU metrics, first register a callback function:
 
 **Prometheus queries aggregated by thread name:**
 
-On a host without CPU limits, ``tnt_cpu_number`` equals the host CPU count,
-so the share of one CPU core can be computed as:
+On a host without CPU limits or affinity restrictions, ``tnt_cpu_number``
+equals the host CPU count, so the share of one CPU core can be computed as:
 
 ..  code-block:: text
 
     sum by (thread_name) (idelta(tnt_cpu_thread[$__interval]))
       / scalar(idelta(tnt_cpu_time[$__interval]) / tnt_cpu_number)
 
-When CPU limits are applied (for example, in a container), ``tnt_cpu_number``
-reports the effective instance CPU count while ``tnt_cpu_time`` stays
-host-wide. Use ``tnt_cpu_busy_time``, which follows the same cgroup limits,
-to compute the share of the instance's busy CPU time on both hosts and
-containers:
+When CPU limits or affinity restrictions apply (for example, in a container),
+``tnt_cpu_number`` reports the effective instance CPU count while
+``tnt_cpu_time`` stays host-wide. Use ``tnt_cpu_busy_time``, which follows
+the same cgroup limits, to compute the share of the instance's busy CPU time
+on both hosts and containers:
 
 ..  code-block:: text
 

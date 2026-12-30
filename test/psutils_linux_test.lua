@@ -757,6 +757,68 @@ g.test_memory_limit_inflight_disable = function(cg)
     end)
 end
 
+g.test_memory_limit_inflight_disable_manual_callback = function(cg)
+    cg.server:exec(function()
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local psutils_linux = require('metrics.psutils.psutils_linux')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        metrics.clear()
+        -- A manual callback wrapper is not the registered group callback,
+        -- so the mid-flight disable must be detected through the cleared
+        -- collectors list.
+        metrics.cfg{include = 'all', exclude = {'memory_limit'}}
+        local memory = require('metrics.psutils.memory')
+        local wrapper = function()
+            memory.update()
+        end
+        metrics.register_callback(wrapper)
+        -- The default mock files have no /proc/meminfo, so the limit is
+        -- unknown and no gauge is registered; stub it for the setup phase.
+        psutils_linux.get_memory_limit = function()
+            return 1024
+        end
+        local observations = metrics.collect{invoke_callbacks = true}
+        t.assert_not_equals(utils.find_metric('tnt_memory_limit', observations), nil)
+
+        local original_get = psutils_linux.get_memory_limit
+        local in_get = fiber.channel(1)
+        local release = fiber.channel(1)
+        local done = fiber.channel(1)
+
+        local ok, err = pcall(function()
+            psutils_linux.get_memory_limit = function()
+                in_get:put(true)
+                release:get()
+                return 1024
+            end
+
+            fiber.new(function()
+                metrics.collect{invoke_callbacks = true}
+                done:put(true)
+            end)
+
+            t.assert_equals(in_get:get(), true)
+            metrics.cfg{include = 'none'}
+            release:put(true)
+            t.assert_equals(done:get(), true)
+
+            t.assert_equals(metrics.collect(), {})
+            for _, collector in pairs(metrics.collectors()) do
+                t.assert_not_equals(collector.name, 'tnt_memory_limit')
+            end
+        end)
+
+        psutils_linux.get_memory_limit = original_get
+        metrics.unregister_callback(wrapper)
+        metrics.clear()
+        if not ok then
+            error(err)
+        end
+    end)
+end
+
 g.test_cpu_metrics_inflight_disable = function(cg)
     cg.server:exec(function()
         local fiber = require('fiber')
@@ -806,6 +868,106 @@ g.test_cpu_metrics_inflight_disable = function(cg)
         if not ok then
             error(err)
         end
+    end)
+end
+
+g.test_cpu_metrics_inflight_disable_manual_callback = function(cg)
+    cg.server:exec(function()
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local psutils_linux = require('metrics.psutils.psutils_linux')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        metrics.clear()
+        -- A manual callback wrapper is not the registered group callback,
+        -- so the mid-flight disable must be detected through the cleared
+        -- collectors list.
+        metrics.cfg{include = 'all', exclude = {'cpu_extended'}}
+        local cpu = require('metrics.psutils.cpu')
+        local wrapper = function()
+            cpu.update()
+        end
+        metrics.register_callback(wrapper)
+        local observations = metrics.collect{invoke_callbacks = true}
+        t.assert_not_equals(utils.find_metric('tnt_cpu_number', observations), nil)
+
+        local original_get = psutils_linux.get_cpu_count
+        local in_get = fiber.channel(1)
+        local release = fiber.channel(1)
+        local done = fiber.channel(1)
+
+        local ok, err = pcall(function()
+            psutils_linux.get_cpu_count = function()
+                in_get:put(true)
+                release:get()
+                return 1
+            end
+
+            fiber.new(function()
+                metrics.collect{invoke_callbacks = true}
+                done:put(true)
+            end)
+
+            t.assert_equals(in_get:get(), true)
+            metrics.cfg{include = 'none'}
+            release:put(true)
+            t.assert_equals(done:get(), true)
+
+            t.assert_equals(metrics.collect(), {})
+            for _, collector in pairs(metrics.collectors()) do
+                t.assert_not_equals(collector.name, 'tnt_cpu_number')
+                t.assert_not_equals(collector.name, 'tnt_cpu_time')
+                t.assert_not_equals(collector.name, 'tnt_cpu_busy_time')
+                t.assert_not_equals(collector.name, 'tnt_cpu_thread')
+            end
+        end)
+
+        psutils_linux.get_cpu_count = original_get
+        metrics.unregister_callback(wrapper)
+        metrics.clear()
+        if not ok then
+            error(err)
+        end
+    end)
+end
+
+g.test_cpu_thread_cleanup_after_clear = function(cg)
+    cg.server:exec(function()
+        local metrics = require('metrics')
+        local psutils_linux = require('metrics.psutils.psutils_linux')
+        local stash = require('metrics.stash')
+        local utils = require('test.utils') -- luacheck: ignore 431
+        local state = stash.get(stash.name.cpu_extended)
+
+        metrics.clear()
+        metrics.cfg{include = {'cpu_extended'}, exclude = {}}
+        local observations = metrics.collect{invoke_callbacks = true}
+        t.assert_not_equals(utils.find_metric('tnt_cpu_thread', observations), nil)
+        t.assert_not_equals(next(state.threads), nil)
+
+        require('metrics.psutils.cpu').clear()
+        t.assert_equals(next(state.threads), nil,
+            'clear() resets the thread list')
+
+        -- A group disable clears the collectors list but not the threads;
+        -- an update seeing no threads must not fail on the missing gauge.
+        metrics.cfg{include = {'cpu_extended'}, exclude = {}}
+        observations = metrics.collect{invoke_callbacks = true}
+        t.assert_not_equals(utils.find_metric('tnt_cpu_thread', observations), nil)
+        metrics.cfg{include = 'none'}
+
+        local original_get = psutils_linux.get_process_cpu_time
+        psutils_linux.get_process_cpu_time = function()
+            return {}
+        end
+        metrics.cfg{include = {'cpu_extended'}, exclude = {}}
+        observations = metrics.collect{invoke_callbacks = true}
+        t.assert_equals(utils.find_metric('tnt_cpu_thread', observations), nil)
+        t.assert_equals(next(state.threads), nil,
+            'stale threads are dropped')
+        psutils_linux.get_process_cpu_time = original_get
+
+        metrics.clear()
     end)
 end
 
