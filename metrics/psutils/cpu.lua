@@ -3,25 +3,37 @@ if jit.os ~= 'Linux' then
     return { update = function() end }
 end
 
+local registry = require('metrics.api').registry
+local stash = require('metrics.stash')
 local utils = require('metrics.utils')
 local psutils = require('metrics.psutils.psutils_linux')
 
-local collectors_list = {}
+local state = stash.get(stash.name.cpu_extended)
+state.collectors = state.collectors or {}
+state.threads = state.threads or {}
+local collectors_list = state.collectors
+local threads = state.threads
 
 local instance_file = arg[0]
 
-local threads = {}
-
 local function update_cpu_metrics()
+    local registered = registry.callbacks[update_cpu_metrics] ~= nil
+    local cpu_number = psutils.get_cpu_count()
+    local cpu_time = psutils.get_cpu_time()
+    local cpu_busy_time = psutils.get_cpu_busy_time()
+    local process_cpu_time = psutils.get_process_cpu_time()
+    if registered and registry.callbacks[update_cpu_metrics] == nil then
+        return
+    end
+
     collectors_list.cpu_number = utils.set_gauge('cpu_number',
         'The number of processors available to the instance',
-        psutils.get_cpu_count(), nil, nil, {default = true})
+        cpu_number, nil, nil, {default = true})
 
     collectors_list.cpu_time = utils.set_gauge('cpu_time',
         'Total CPU time on a host or in a container',
-        psutils.get_cpu_time(), nil, nil, {default = true})
+        cpu_time, nil, nil, {default = true})
 
-    local cpu_busy_time = psutils.get_cpu_busy_time()
     if cpu_busy_time == nil then
         if collectors_list.cpu_busy_time ~= nil then
             collectors_list.cpu_busy_time:remove({})
@@ -33,7 +45,7 @@ local function update_cpu_metrics()
     end
 
     local new_threads = {}
-    for _, thread_info in ipairs(psutils.get_process_cpu_time()) do
+    for _, thread_info in ipairs(process_cpu_time) do
         local labels = {
             thread_name = thread_info.comm,
             thread_pid = thread_info.pid,
@@ -61,6 +73,7 @@ local function update_cpu_metrics()
         thread_info.kind = 'system'
         collectors_list.cpu_thread:remove(thread_info)
     end
+    state.threads = new_threads
     threads = new_threads
 end
 

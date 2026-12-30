@@ -757,6 +757,58 @@ g.test_memory_limit_inflight_disable = function(cg)
     end)
 end
 
+g.test_cpu_metrics_inflight_disable = function(cg)
+    cg.server:exec(function()
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local psutils_linux = require('metrics.psutils.psutils_linux')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        metrics.clear()
+        metrics.cfg{include = {'cpu_extended'}, exclude = {}}
+        local observations = metrics.collect{invoke_callbacks = true}
+        t.assert_not_equals(utils.find_metric('tnt_cpu_number', observations), nil)
+
+        local original_get = psutils_linux.get_cpu_count
+        local in_get = fiber.channel(1)
+        local release = fiber.channel(1)
+        local done = fiber.channel(1)
+
+        local ok, err = pcall(function()
+            psutils_linux.get_cpu_count = function()
+                in_get:put(true)
+                release:get()
+                return 1
+            end
+
+            fiber.new(function()
+                metrics.collect{invoke_callbacks = true}
+                done:put(true)
+            end)
+
+            t.assert_equals(in_get:get(), true)
+            metrics.cfg{include = 'none'}
+            release:put(true)
+            t.assert_equals(done:get(), true)
+
+            t.assert_equals(metrics.collect(), {})
+            for _, collector in pairs(metrics.collectors()) do
+                t.assert_not_equals(collector.name, 'tnt_cpu_number')
+                t.assert_not_equals(collector.name, 'tnt_cpu_time')
+                t.assert_not_equals(collector.name, 'tnt_cpu_busy_time')
+                t.assert_not_equals(collector.name, 'tnt_cpu_thread')
+            end
+        end)
+
+        psutils_linux.get_cpu_count = original_get
+        metrics.cfg{include = {'cpu_extended'}, exclude = {}}
+        metrics.clear()
+        if not ok then
+            error(err)
+        end
+    end)
+end
+
 g.test_cpu_busy_time_metric_read_error = function(cg)
     cg.server:exec(function()
         local metrics = require('metrics')

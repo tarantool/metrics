@@ -86,6 +86,22 @@ g.test_hotreload_preserves_memory_limit_list = function(cg)
     end)
 end
 
+g.test_hotreload_preserves_cpu_extended_list = function(cg)
+    cg.server:exec(function()
+        local metrics = require('metrics')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        metrics.clear()
+        metrics.cfg{include = {'cpu_extended'}, exclude = {}}
+        local observations = metrics.collect{invoke_callbacks = true}
+        t.assert_not_equals(utils.find_metric('tnt_cpu_number', observations), nil)
+
+        metrics = rawget(_G, 'package_reload')()
+        metrics.cfg{include = 'none'}
+        t.assert_equals(metrics.collect(), {})
+    end)
+end
+
 g.test_hotreload_preserves_ssl_source = function(cg)
     cg.server:exec(function()
         local metrics = require('metrics')
