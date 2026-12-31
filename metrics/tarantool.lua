@@ -88,6 +88,11 @@ local function enable_impl(include, exclude, raise_if_unknown)
             metrics_api.register_callback(value.update, {default = true})
         else
             metrics_api.unregister_callback(value.update)
+
+            if value.stop ~= nil then
+                value.stop()
+            end
+
             utils.delete_collectors(value.list)
         end
     end
@@ -113,8 +118,17 @@ local function enable_v2(include, exclude)
     return enable_impl(include, exclude, true)
 end
 
+local function stop_all()
+    for _, value in pairs(default_metrics) do
+        if value.stop ~= nil then
+            value.stop()
+        end
+    end
+end
+
 return {
     enable = enable,
     enable_v2 = enable_v2,
+    stop_all = stop_all,
     is_default_metric = is_default_metric,
 }

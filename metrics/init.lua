@@ -10,6 +10,15 @@ local tarantool = require('metrics.tarantool')
 
 local VERSION = require('metrics.version')
 
+--- Clear all collectors and callbacks from the registry.
+--- Stops background workers of the built-in metric groups.
+---@return any
+local function clear()
+    tarantool.stop_all()
+
+    return api.clear()
+end
+
 ---@class metrics
 ---@field registry metrics.registry
 ---@field counter fun(name: string, help?: string, metainfo?: metrics.metainfo, label_keys?: string[]): metrics.collector.counter
@@ -28,7 +37,7 @@ local VERSION = require('metrics.version')
 ---@field set_global_labels fun(label_pairs?: metrics.label_pairs): any
 ---@field set_filter fun(include?: string|table, exclude?: string|table): any
 ---@field enable_default_metrics fun(include?: string|table, exclude?: table): any
----@field cfg fun(opts?: {include?: string|table, exclude?: table, labels?: metrics.label_pairs}): table
+---@field cfg fun(opts?: {include?: string|table, exclude?: table, labels?: metrics.label_pairs, ev_loop_threshold?: number}): table
 ---@field http_middleware table
 ---@field collect fun(opts?: {invoke_callbacks?: boolean, default_only?: boolean}): metrics.observation[]
 ---@field _VERSION string
@@ -44,7 +53,7 @@ return setmetatable({
     INF = const.INF,
     NAN = const.NAN,
 
-    clear = api.clear,
+    clear = clear,
     collectors = api.collectors,
     namespace = api.namespace,
     register_callback = api.register_callback,

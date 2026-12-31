@@ -93,3 +93,52 @@ g.test_hotreload_preserves_ssl_source = function(cg)
         require('metrics.tarantool.ssl').set_source(nil)
     end)
 end
+
+g.test_hotreload_preserves_event_loop_state = function(cg)
+    cg.server:exec(function()
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        local function watcher_count()
+            local count = 0
+            for _, f in pairs(fiber.info()) do
+                if f.name == 'metrics_ev_loop_watcher' then
+                    count = count + 1
+                end
+            end
+            return count
+        end
+
+        metrics.clear()
+        metrics.cfg{include = {'event_loop'}}
+        metrics.collect{invoke_callbacks = true}
+        t.assert_equals(watcher_count(), 1)
+        fiber.sleep(0.3)
+
+        local before = utils.find_metric('tnt_ev_loop_samples_total',
+            metrics.collect{invoke_callbacks = true})[1].value
+
+        metrics = rawget(_G, 'package_reload')()
+
+        metrics.cfg{include = 'none'}
+        fiber.sleep(0.15)
+        t.assert_equals(watcher_count(), 0)
+        t.assert_equals(#metrics.collect{invoke_callbacks = true}, 0)
+
+        metrics.cfg{include = {'event_loop'}}
+        local after_reload = utils.find_metric('tnt_ev_loop_samples_total',
+            metrics.collect{invoke_callbacks = true})[1].value
+        t.assert_ge(after_reload, before)
+        t.assert_equals(watcher_count(), 1)
+
+        fiber.sleep(0.25)
+        local later = utils.find_metric('tnt_ev_loop_samples_total',
+            metrics.collect{invoke_callbacks = true})[1].value
+        t.assert_gt(later, after_reload)
+        t.assert_equals(watcher_count(), 1)
+
+        metrics.cfg{include = 'none'}
+        metrics.clear()
+    end)
+end

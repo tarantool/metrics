@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tnt_serving_ready` metric. It reports whether the instance is ready to
   serve requests, based on the `box.info.health.readiness` and falling back
   to `box.info.status` when it is unavailable.
+- New `tnt_ev_loop_samples_total`, `tnt_ev_loop_slow_samples_total`,
+  and `tnt_ev_loop_time_max` metrics that track event loop watcher wakeup
+  delays between collections, and the new `ev_loop_threshold` option of
+  `metrics.cfg` for counting slow watcher samples (#568).
 
 ### Changed
 
