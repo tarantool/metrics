@@ -259,6 +259,104 @@ g.test_peak_survives_aborted_collect = function(cg)
     end)
 end
 
+g.test_snapshot_consistency = function(cg)
+    cg.server:exec(function()
+        local clock = require('clock')
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local event_loop = require('metrics.tarantool.event_loop')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        local function metric(name, observations)
+            return utils.find_metric(name, observations)[1].value
+        end
+
+        metrics.cfg{include = {'event_loop'}, ev_loop_threshold = 200}
+        local first = metrics.collect{invoke_callbacks = true}
+        local samples_before = metric('tnt_ev_loop_samples_total', first)
+        local slow_before = metric('tnt_ev_loop_slow_samples_total', first)
+
+        event_loop.update()
+
+        local start = clock.monotonic()
+        while clock.monotonic() - start < 0.4 do end
+        fiber.sleep(0.25)
+
+        local second = metrics.collect()
+        local samples_after = metric('tnt_ev_loop_samples_total', second)
+        local slow_after = metric('tnt_ev_loop_slow_samples_total', second)
+        local max_after = metric('tnt_ev_loop_time_max', second)
+
+        t.assert_gt(samples_after, samples_before)
+        t.assert_gt(slow_after, slow_before)
+        t.assert_ge(max_after, 200)
+
+        local third = metrics.collect()
+        t.assert_equals(metric('tnt_ev_loop_samples_total', third), samples_after)
+        t.assert_equals(metric('tnt_ev_loop_slow_samples_total', third), slow_after)
+        t.assert_lt(metric('tnt_ev_loop_time_max', third), 200)
+    end)
+end
+
+g.test_stale_peak_collector = function(cg)
+    cg.server:exec(function()
+        local clock = require('clock')
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        metrics.cfg{include = {'event_loop'}, ev_loop_threshold = 200}
+        metrics.collect{invoke_callbacks = true}
+
+        local old_peak
+        for _, collector in pairs(metrics.collectors()) do
+            if collector.name == 'tnt_ev_loop_time_max' then
+                old_peak = collector
+            end
+        end
+        t.assert_not_equals(old_peak, nil)
+
+        metrics.clear()
+        metrics.cfg{include = {'event_loop'}}
+        metrics.collect{invoke_callbacks = true}
+
+        local start = clock.monotonic()
+        while clock.monotonic() - start < 0.4 do end
+        fiber.sleep(0.25)
+
+        t.assert_equals(#old_peak:collect(), 0)
+
+        local observations = metrics.collect()
+        local peak = utils.find_metric('tnt_ev_loop_time_max', observations)[1].value
+        t.assert_ge(peak, 200)
+    end)
+end
+
+g.test_no_early_sample = function(cg)
+    cg.server:exec(function()
+        local clock = require('clock')
+        local fiber = require('fiber')
+        local metrics = require('metrics')
+        local utils = require('test.utils') -- luacheck: ignore 431
+
+        metrics.cfg{include = {'event_loop'}, ev_loop_threshold = 200}
+        local first = metrics.collect{invoke_callbacks = true}
+        local samples_before = utils.find_metric('tnt_ev_loop_samples_total',
+            first)[1].value
+
+        local started = clock.monotonic()
+        fiber.sleep(0.05)
+
+        local second = metrics.collect{invoke_callbacks = true}
+        local samples_after = utils.find_metric('tnt_ev_loop_samples_total',
+            second)[1].value
+
+        t.skip_if(clock.monotonic() - started >= 0.1,
+            'the test fiber overslept the sampling interval')
+        t.assert_equals(samples_after, samples_before)
+    end)
+end
+
 g.test_stale_callback_after_clear = function(cg)
     cg.server:exec(function()
         local fiber = require('fiber')

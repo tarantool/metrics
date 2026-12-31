@@ -120,6 +120,13 @@ g.test_hotreload_preserves_event_loop_state = function(cg)
             metrics.collect{invoke_callbacks = true})[1].value
 
         metrics = rawget(_G, 'package_reload')()
+
+        metrics.cfg{include = 'none'}
+        fiber.sleep(0.15)
+        t.assert_equals(watcher_count(), 0)
+        t.assert_equals(#metrics.collect{invoke_callbacks = true}, 0)
+
+        metrics.cfg{include = {'event_loop'}}
         local after_reload = utils.find_metric('tnt_ev_loop_samples_total',
             metrics.collect{invoke_callbacks = true})[1].value
         t.assert_ge(after_reload, before)

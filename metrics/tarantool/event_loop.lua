@@ -8,8 +8,6 @@ local stash = require('metrics.stash')
 
 local SAMPLE_INTERVAL = 0.1
 
-local collectors_list = {}
-
 local ev_now_64 = function() return 1e3*fiber.time64() end
 
 local function evloop_time()
@@ -58,26 +56,76 @@ if state.epoch == nil then
     state.epoch = 0
 end
 
+local collectors_list = state.collectors
+
+if collectors_list == nil then
+    collectors_list = {}
+    state.collectors = collectors_list
+end
+
 local update_info_metrics
 
-local function is_callback_active()
-    local metainfo = metrics_api.registry.callbacks[update_info_metrics]
+local function is_registered(collector)
+    return collector.registry ~= nil and
+           collector.registry:find(collector.kind, collector.name) == collector
+end
 
-    return metainfo ~= nil and metrics_api.registry:is_enabled(metainfo)
+local function aggregate_observation(collector, value)
+    return {{
+        metric_name = collector.name,
+        label_pairs = collector:append_global_labels({}),
+        value = value,
+        timestamp = fiber.time64(),
+    }}
+end
+
+local SamplesCounter = Shared:new_class('counter')
+
+function SamplesCounter:collect()
+    if not is_registered(self) then
+        return {}
+    end
+
+    return aggregate_observation(self, state.stats.samples)
+end
+
+local SlowSamplesCounter = Shared:new_class('counter')
+
+function SlowSamplesCounter:collect()
+    if not is_registered(self) then
+        return {}
+    end
+
+    return aggregate_observation(self, state.stats.slow_samples)
 end
 
 local PeakGauge = Shared:new_class('gauge', {'set', 'inc', 'dec'})
 
 function PeakGauge:collect()
+    if not is_registered(self) then
+        return {}
+    end
+
     local value = state.stats.max_time
     state.stats.max_time = 0
 
-    return {{
-        metric_name = self.name,
-        label_pairs = self:append_global_labels({}),
-        value = value,
-        timestamp = fiber.time64(),
-    }}
+    return aggregate_observation(self, value)
+end
+
+local function find_or_create_aggregate(class, name, help)
+    local registry = metrics_api.registry
+    local existing = registry:find(class.kind, name)
+    if existing ~= nil and getmetatable(existing) ~= class then
+        registry:unregister(existing)
+    end
+
+    return registry:find_or_create(class, name, help, {default = true})
+end
+
+local function is_callback_active()
+    local metainfo = metrics_api.registry.callbacks[update_info_metrics]
+
+    return metainfo ~= nil and metrics_api.registry:is_enabled(metainfo)
 end
 
 local function threshold()
@@ -105,7 +153,7 @@ local function watcher_fiber(epoch)
 
     while state.epoch == epoch do
         local now = clock.monotonic()
-        if now < deadline then
+        while now < deadline and state.epoch == epoch do
             fiber.sleep(deadline - now)
             now = clock.monotonic()
         end
@@ -169,15 +217,15 @@ update_info_metrics = function()
         ev_prolog, nil, nil, {default = true})
     collectors_list.ev_epilog_time = utils.set_gauge('ev_loop_epilog_time', 'Event loop epilog time (ms)',
         ev_epilog, nil, nil, {default = true})
-    collectors_list.ev_loop_samples = utils.set_counter('ev_loop_samples_total',
-        'Number of event loop watcher samples', state.stats.samples, nil, nil, {default = true})
-    collectors_list.ev_loop_slow_samples = utils.set_counter('ev_loop_slow_samples_total',
-        'Number of watcher wakeups delayed above the threshold', state.stats.slow_samples,
-        nil, nil, {default = true})
-    collectors_list.ev_loop_time_max = metrics_api.registry:find_or_create(PeakGauge,
+    collectors_list.ev_loop_samples = find_or_create_aggregate(SamplesCounter,
+        'tnt_ev_loop_samples_total',
+        'Number of event loop watcher samples')
+    collectors_list.ev_loop_slow_samples = find_or_create_aggregate(
+        SlowSamplesCounter, 'tnt_ev_loop_slow_samples_total',
+        'Number of watcher wakeups delayed above the threshold')
+    collectors_list.ev_loop_time_max = find_or_create_aggregate(PeakGauge,
         'tnt_ev_loop_time_max',
-        'Max watcher wakeup delay over the last collection interval (ms)',
-        {default = true})
+        'Max watcher wakeup delay over the last collection interval (ms)')
 end
 
 return {
