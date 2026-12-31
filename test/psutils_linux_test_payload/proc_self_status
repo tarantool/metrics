@@ -1,0 +1,2 @@
+Name:   tarantool
+Cpus_allowed_list: 0-7

@@ -1,0 +1,2 @@
+12:memory:/test.slice/app.scope
+0::/test.slice/app.scope

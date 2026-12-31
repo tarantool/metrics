@@ -578,6 +578,13 @@ Metrics functions
     *   ``event_loop``
     *   ``config``
     *   ``cpu_extended``
+    *   ``memory_limit`` (Linux only)
+
+    ``memory_limit`` is a separate Linux-only group; enabling ``memory`` does
+    not enable it. The name ``memory_limit`` is reserved for this group and
+    cannot be used as a custom selector anymore. Applications that include or
+    exclude a custom ``memory_limit`` namespace should rename it or filter by
+    the full metric selector.
 
     See :ref:`metrics reference <metrics-reference>` for details.
     All metric collectors from the collection have ``metainfo.default = true``.
@@ -1004,9 +1011,12 @@ To enable CPU metrics, first register a callback function:
 
 ..  code-block:: none
 
-    # HELP tnt_cpu_time Host CPU time
+    # HELP tnt_cpu_time Total CPU time on a host or in a container
     # TYPE tnt_cpu_time gauge
     tnt_cpu_time 15006759
+    # HELP tnt_cpu_busy_time Total CPU busy time on a host or in a container
+    # TYPE tnt_cpu_busy_time gauge
+    tnt_cpu_busy_time 1234567
     # HELP tnt_cpu_thread Tarantool thread cpu time
     # TYPE tnt_cpu_thread gauge
     tnt_cpu_thread{thread_name="coio",file_name="init.lua",thread_pid="699",kind="system"} 160
@@ -1016,12 +1026,35 @@ To enable CPU metrics, first register a callback function:
     tnt_cpu_thread{thread_name="coio",file_name="init.lua",thread_pid="699",kind="user"} 44
     tnt_cpu_thread{thread_name="coio",file_name="init.lua",thread_pid="11",kind="system"} 294
 
-**Prometheus query aggregated by thread name:**
+**Prometheus queries aggregated by thread name:**
+
+On a host without CPU limits or affinity restrictions, ``tnt_cpu_number``
+equals the host CPU count, so the share of one CPU core can be computed as:
 
 ..  code-block:: text
 
-    sum by (thread_name) (idelta(tnt_cpu_thread[$__interval]))
-      / scalar(idelta(tnt_cpu_total[$__interval]) / tnt_cpu_count)
+    sum by (thread_name) (idelta(tnt_cpu_thread{instance="$instance"}[$__interval]))
+      / scalar(
+          idelta(tnt_cpu_time{instance="$instance"}[$__interval])
+          / tnt_cpu_number{instance="$instance"}
+        )
+
+When CPU limits or affinity restrictions apply (for example, in a container),
+``tnt_cpu_number`` reports the effective instance CPU count while
+``tnt_cpu_time`` stays host-wide. Use ``tnt_cpu_busy_time``, which follows
+the same cgroup limits, to compute the thread's share of the cgroup or host
+busy time on both hosts and containers:
+
+..  code-block:: text
+
+    sum by (thread_name) (idelta(tnt_cpu_thread{instance="$instance"}[$__interval]))
+      / scalar(idelta(tnt_cpu_busy_time{instance="$instance"}[$__interval]))
+
+Note that the selectors on both sides of each query match a single target:
+with several instances, ``scalar()`` receives multiple series and returns
+NaN, and ``sum by (thread_name)`` would merge unrelated threads. Also, the
+busy-time ratio is a share of work done by the whole cgroup or host, not
+capacity utilization of this instance.
 
 All psutils metric collectors have ``metainfo.default = true``.
 

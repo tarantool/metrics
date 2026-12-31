@@ -1,18 +1,9 @@
--- local ffi = require('ffi')
 local utils = require('metrics.utils')
 local psutils = require('metrics.psutils.psutils_linux')
 
 local collectors_list = {}
 
-local sys_mem_page_size
-if jit.os == 'Linux' then
-    local handler = io.popen("getconf PAGESIZE 2>&1")
-    local output = handler:read("*a")
-    handler:close()
-    if output then
-        sys_mem_page_size = tonumber(output)
-    end
-end
+local sys_mem_page_size = psutils.get_page_size()
 
 local function update_memory_metrics()
     if not utils.box_is_configured() then

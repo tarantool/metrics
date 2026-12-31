@@ -193,6 +193,13 @@ The following metrics provide a picture of memory usage by the Tarantool process
                 this is the total size of all allocated objects
                 (struct ``txv``, struct ``vy_tx``, struct ``vy_read_interval``)
                 and tuples pinned for those objects.
+        *   -   ``tnt_memory_limit``
+            -   Memory limit available to the instance, in bytes. It is
+                derived from the cgroup v1 or v2 limits visible to the process
+                and falls back to the host RAM size when no finite limit is
+                visible. Limits of systemd services are taken into account
+                in the same way as container limits; a private cgroup v2
+                namespace may hide a stricter parent limit.
 
 ..  _metrics-reference-memory_allocation:
 
@@ -649,9 +656,34 @@ They are only available on Linux.
         :header-rows: 0
 
         *   -   ``tnt_cpu_number``
-            -   Total number of processors configured by the operating system
+            -   Number of processors available to the instance.
+                CPU affinity and cgroup v1 or v2 CPU limits (cpuset and CPU
+                quota) are taken into account; the value may be fractional
+                when a CPU quota is set. The CPU affinity is taken from the
+                ``Cpus_allowed_list`` of the main thread in
+                ``/proc/self/status``; if the WAL or iproto threads are pinned
+                separately, their affinity may differ. When only a CPU quota
+                is available, the result is capped by the number of CPUs
+                configured by the operating system. On a host without limits,
+                this is the total number of processors configured by the
+                operating system. When CPU limits or affinity restrictions
+                are present, do not use this metric as a denominator of
+                host-wide counters such as ``tnt_cpu_time``. Capacity
+                utilization is the ratio of the instance CPU time to the
+                available capacity: elapsed time in clock ticks multiplied
+                by the effective CPU count reported by this metric. A ratio
+                over ``tnt_cpu_busy_time`` instead measures the instance's
+                share of the cgroup or host busy time, not its utilization:
+                an instance alone in a 2-CPU cgroup using 0.2 CPU accounts
+                for 100% of the busy time but only 10% of its capacity.
         *   -   ``tnt_cpu_time``
-            -   Host CPU time
+            -   Host CPU time: total CPU time in clock ticks from
+                ``/proc/stat``, including idle and iowait.
+        *   -   ``tnt_cpu_busy_time``
+            -   Total CPU busy time in clock ticks. When cgroup CPU accounting
+                is available (cgroup v1 ``cpuacct`` or cgroup v2 ``cpu.stat``),
+                the cgroup CPU time is reported; otherwise the host CPU busy
+                time from ``/proc/stat`` (idle and iowait are excluded).
         *   -   ``tnt_cpu_thread``
             -   Tarantool thread CPU time.
                 This metric always has the labels

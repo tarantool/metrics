@@ -11,8 +11,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tnt_serving_ready` metric. It reports whether the instance is ready to
   serve requests, based on the `box.info.health.readiness` and falling back
   to `box.info.status` when it is unavailable.
+- `tnt_memory_limit` metric. It reports the effective cgroup v1 or v2 memory
+  limit visible to the instance (for containers and systemd services alike)
+  and falls back to the host RAM size when no finite limit is visible. The
+  `memory_limit` group is Linux-only and separate from the `memory` group;
+  the name `memory_limit` is no longer available as a custom selector.
+- `tnt_cpu_busy_time` metric. It reports the cgroup v1 or v2 CPU busy time
+  when CPU accounting is available, and falls back to the host CPU busy time
+  from `/proc/stat` (idle and iowait are excluded) otherwise.
 
 ### Changed
+
+- `tnt_cpu_number` is now container-aware: CPU affinity (of the main thread)
+  and cgroup v1 or v2 CPU limits (cpuset and CPU quota) are taken into
+  account; a quota without affinity or cpuset is capped by the host CPU count.
+  Previously it always reported the host processor count, so dashboards that
+  use it as a denominator of host-wide counters (for example,
+  `idelta(tnt_cpu_time) / tnt_cpu_number`) must take CPU limits into account.
+  For capacity utilization, divide the instance CPU time by the elapsed time
+  in clock ticks multiplied by the effective CPU count; ratios over
+  `tnt_cpu_busy_time` measure a share of the cgroup or host busy time
+  instead, not capacity utilization.
+  `tnt_cpu_time` keeps reporting the host CPU time from `/proc/stat`.
 
 ### Fixed
 

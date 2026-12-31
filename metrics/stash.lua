@@ -11,6 +11,8 @@ stash.name = {
     cfg = '__metrics_cfg',
     cfg_internal = '__metrics_cfg_internal',
     ssl = '__metrics_ssl',
+    memory_limit = '__metrics_memory_limit',
+    cpu_extended = '__metrics_cpu_extended',
 }
 
 --- Setup Tarantool Cartridge reload.
