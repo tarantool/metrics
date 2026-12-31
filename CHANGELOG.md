@@ -27,8 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account; a quota without affinity or cpuset is capped by the host CPU count.
   Previously it always reported the host processor count, so dashboards that
   use it as a denominator of host-wide counters (for example,
-  `idelta(tnt_cpu_time) / tnt_cpu_number`) must take CPU limits into account;
-  for instance utilization use ratios over `tnt_cpu_busy_time` instead.
+  `idelta(tnt_cpu_time) / tnt_cpu_number`) must take CPU limits into account.
+  For capacity utilization, divide the instance CPU time by the elapsed time
+  in clock ticks multiplied by the effective CPU count; ratios over
+  `tnt_cpu_busy_time` measure a share of the cgroup or host busy time
+  instead, not capacity utilization.
   `tnt_cpu_time` keeps reporting the host CPU time from `/proc/stat`.
 
 ### Fixed

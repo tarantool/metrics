@@ -1033,19 +1033,28 @@ equals the host CPU count, so the share of one CPU core can be computed as:
 
 ..  code-block:: text
 
-    sum by (thread_name) (idelta(tnt_cpu_thread[$__interval]))
-      / scalar(idelta(tnt_cpu_time[$__interval]) / tnt_cpu_number)
+    sum by (thread_name) (idelta(tnt_cpu_thread{instance="$instance"}[$__interval]))
+      / scalar(
+          idelta(tnt_cpu_time{instance="$instance"}[$__interval])
+          / tnt_cpu_number{instance="$instance"}
+        )
 
 When CPU limits or affinity restrictions apply (for example, in a container),
 ``tnt_cpu_number`` reports the effective instance CPU count while
 ``tnt_cpu_time`` stays host-wide. Use ``tnt_cpu_busy_time``, which follows
-the same cgroup limits, to compute the share of the instance's busy CPU time
-on both hosts and containers:
+the same cgroup limits, to compute the thread's share of the cgroup or host
+busy time on both hosts and containers:
 
 ..  code-block:: text
 
-    sum by (thread_name) (idelta(tnt_cpu_thread[$__interval]))
-      / scalar(idelta(tnt_cpu_busy_time[$__interval]))
+    sum by (thread_name) (idelta(tnt_cpu_thread{instance="$instance"}[$__interval]))
+      / scalar(idelta(tnt_cpu_busy_time{instance="$instance"}[$__interval]))
+
+Note that the selectors on both sides of each query match a single target:
+with several instances, ``scalar()`` receives multiple series and returns
+NaN, and ``sum by (thread_name)`` would merge unrelated threads. Also, the
+busy-time ratio is a share of work done by the whole cgroup or host, not
+capacity utilization of this instance.
 
 All psutils metric collectors have ``metainfo.default = true``.
 

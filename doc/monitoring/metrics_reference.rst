@@ -668,8 +668,14 @@ They are only available on Linux.
                 this is the total number of processors configured by the
                 operating system. When CPU limits or affinity restrictions
                 are present, do not use this metric as a denominator of
-                host-wide counters such as ``tnt_cpu_time``; compute instance
-                utilization from ``tnt_cpu_busy_time`` instead.
+                host-wide counters such as ``tnt_cpu_time``. Capacity
+                utilization is the ratio of the instance CPU time to the
+                available capacity: elapsed time in clock ticks multiplied
+                by the effective CPU count reported by this metric. A ratio
+                over ``tnt_cpu_busy_time`` instead measures the instance's
+                share of the cgroup or host busy time, not its utilization:
+                an instance alone in a 2-CPU cgroup using 0.2 CPU accounts
+                for 100% of the busy time but only 10% of its capacity.
         *   -   ``tnt_cpu_time``
             -   Host CPU time: total CPU time in clock ticks from
                 ``/proc/stat``, including idle and iowait.

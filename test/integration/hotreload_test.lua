@@ -71,6 +71,7 @@ g.test_cartridge_hotreload_preserves_cfg_state = function(cg)
 end
 
 g.test_hotreload_preserves_memory_limit_list = function(cg)
+    t.skip_if(jit.os ~= 'Linux', 'Linux is the only supported platform')
     cg.server:exec(function()
         local metrics = require('metrics')
         local utils = require('test.utils') -- luacheck: ignore 431
@@ -87,6 +88,7 @@ g.test_hotreload_preserves_memory_limit_list = function(cg)
 end
 
 g.test_hotreload_preserves_cpu_extended_list = function(cg)
+    t.skip_if(jit.os ~= 'Linux', 'Linux is the only supported platform')
     cg.server:exec(function()
         local metrics = require('metrics')
         local utils = require('test.utils') -- luacheck: ignore 431
